@@ -28,7 +28,7 @@ const FAULT = mode => {
     }
   };
 };
-const PAGE = process.env.FILE ?? '졸업필름.html', TALL = PAGE.normalize('NFC').includes('세로') || PAGE.includes('tall'), LONG = TALL ? 55 : 67.5; // FILE=졸업필름_세로.html 이면 세로판을 시험한다
+const PAGE = process.env.FILE ?? '연말필름.html', TALL = PAGE.normalize('NFC').includes('세로') || PAGE.includes('tall'), LONG = TALL ? 55 : 67.5; // FILE=연말필름_세로.html 이면 세로판을 시험한다
 // [고장, 화질, 길이, 기대하는 방식, 하려는 일]
 const CASES = {
   normal5: ['', 1080, 5, 'avc/no-preference/canvas'], normal5_720: ['', 720, 5, 'avc/no-preference/canvas'],

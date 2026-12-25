@@ -21,12 +21,16 @@ function pianoNote(ac, m) { // 배음별 감쇠와 약한 비조화성을 가진
 function noiseBuf(ac, sec, seed = 1) { const b = ac.createBuffer(1, SR * sec | 0, SR), d = b.getChannelData(0), r = rng(seed); for (let i = 0; i < d.length; i++) d[i] = r() * 2 - 1; return b; }
 function impulse(ac, sec) { const b = ac.createBuffer(2, SR * sec | 0, SR); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c), r = rng(90 + c); let lp = 0; for (let i = 0; i < d.length; i++) { const k = i / d.length; lp += ((r() * 2 - 1) - lp) * lerp(.7, .12, k); d[i] = lp * Math.exp(-k * 6.2) * Math.min(1, i / 900); } } return b; }
 
-// D장조  G  A  F#m  Bm / G  A  D  D
+// D장조. 뒤쪽 일곱 마디(편지 끝, 카운트다운, 새해)는 두 판이 똑같이 전래 선율 '올드 랭 사인'으로 끝난다
 const CH = { G: [43, [59, 62, 67, 69]], A: [45, [57, 61, 64, 69]], Fs: [42, [57, 61, 64, 66]], Bm: [47, [59, 62, 66, 69]], D: [38, [57, 62, 66, 69]], Em: [40, [59, 62, 64, 67]], Asus: [45, [57, 62, 64, 69]] };
-const SONG = TALL ? ['G', 'A', 'Bm', 'D', 'G', 'A', 'Em', 'Asus', 'G', 'A', 'Bm', 'G', 'A', 'Em', 'Asus', 'G', 'Em', 'Asus', 'G', 'A', 'D', 'D'] : ['G', 'A', 'Bm', 'D', 'G', 'A', 'Fs', 'Bm', 'Em', 'G', 'Asus', 'G', 'A', 'Bm', 'G', 'A', 'D', 'Em', 'Asus', 'G', 'Fs', 'Em', 'Asus', 'G', 'A', 'D', 'D'];
-// [박, 길이, 음] 두 마디 단위 주제 선율
-const TUNE = [[[0, 1.5, 78], [1.5, .5, 76], [2, 1, 74], [3, 1, 76]], [[0, 1.5, 76], [1.5, .5, 78], [2, 2, 73]], [[0, 1, 74], [1, .5, 76], [1.5, 1.5, 78], [3, 1, 81]], [[0, 2.5, 78], [3, 1, 74]]];
-const TALL_TUNE = [0, 1, 2, 3, 0, 1, 0, 2, 0, 1, 2, 3, 1, 0, 2, 3, 0, 2, 0, 1, 3, 3]; // 세로판은 마디 수가 달라 마디마다 어울리는 선율을 고른다
+// [박, 길이, 음]. L1~L5는 올드 랭 사인(전래 민요), A~E는 새로 지은 가락
+const M = {
+  L1: [[0, 1.5, 74], [1.5, .5, 74], [2, 1, 74], [3, 1, 78]], L2: [[0, 1.5, 76], [1.5, .5, 74], [2, 1, 76], [3, 1, 78]], L3: [[0, 1.5, 74], [1.5, .5, 74], [2, 1, 78], [3, 1, 81]], L4: [[0, 3, 83]], L5: [[0, 1.5, 81], [1.5, .5, 78], [2, 1, 78], [3, 1, 74]],
+  A: [[0, 1, 81], [1, .5, 78], [1.5, 1.5, 76], [3, 1, 78]], B: [[0, 1.5, 76], [1.5, .5, 73], [2, 2, 81]], C: [[0, 1, 83], [1, .5, 81], [1.5, 1.5, 78], [3, 1, 74]], D: [[0, 2, 79], [2, 1, 78], [3, 1, 76]], E: [[0, 1.5, 76], [1.5, .5, 78], [2, 2, 79]], up: [[3, 1, 69]], no: [],
+};
+const ARR = (TALL ? 'D:L1 A:L2 D:L3 G:L4 D:A A:B G:no Asus:up D:A A:B Bm:C G:D Asus:E Em:E Asus:up D:L1 A:L2 D:L3 G:L4 D:L5 A:L2 D:no'
+  : 'D:L1 A:L2 D:L3 G:L4 Asus:up D:A A:B Bm:C G:no Em:no Asus:up D:A A:B Bm:C G:D D:A Asus:E Em:E G:D Asus:up D:L1 A:L2 D:L3 G:L4 D:L5 A:L2 D:no').split(' ').map(x => x.split(':'));
+const SONG = ARR.map(x => x[0]);
 
 export async function renderAudio({ synth = true } = {}) {
   const ac = new OfflineAudioContext(2, Math.ceil(DURATION * SR), SR), S = Object.fromEntries(SCENES.map(s => [s.id, s.start]));
@@ -43,13 +47,17 @@ export async function renderAudio({ synth = true } = {}) {
   if (synth) {
     const cache = {}, r = rng(42), tone1 = filt('lowpass', 5200, .4, mus), send = gain(.5, rev);
     const piano = (t, m, v) => { if (t >= DURATION) return; const vv = v * lerp(.9, 1.1, r()), dt = (r() - .5) * .012; at(t - .02, () => { const g = gain(vv, tone1), p = ac.createStereoPanner(); p.pan.value = (m - 64) / 60; p.connect(g); g.connect(send); play(cache[m] ??= pianoNote(ac, m), Math.max(0, t + dt), p); }); };
-    const on = (b, ...ids) => ids.some(id => { const s = SCENES.find(x => x.id === id); return b * BAR >= s.start && b * BAR < s.end; }), full = b => b < SONG.length - 1 && on(b, 'strip', 'cuts', 'table', 'line', 'finale'), soft = b => on(b, 'camera', 'darkroom', 'letter'), late = b => b * BAR >= S.cuts;
+    const bell = (t, m, v) => at(t, () => { for (const [k, a, d] of [[1, 1, 1.9], [3.01, .22, .7], [5.4, .1, .28]]) { const o = ac.createOscillator(), g = gain(0, mus), w = gain(.5, rev); o.frequency.value = hz(m) * k; g.connect(w); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * a, t + .004); g.gain.exponentialRampToValueAtTime(.0002, t + d); o.connect(g); o.start(t); o.stop(Math.min(DURATION, t + d)); } });
+    const COUNTBAR = Math.round(S.finale / BAR);
+    const on = (b, ...ids) => ids.some(id => { const s = SCENES.find(x => x.id === id); return b * BAR >= s.start && b * BAR < s.end; }), full = b => b < SONG.length - 1 && b !== COUNTBAR && on(b, 'strip', 'cuts', 'table', 'line', 'finale'), soft = b => b === COUNTBAR || on(b, 'camera', 'darkroom', 'letter'), late = b => b * BAR >= S.cuts;
     SONG.forEach((name, b) => {
       const t = b * BAR, [bass, v] = CH[name], F = full(b), last = b === SONG.length - 1;
       piano(t, bass, F ? .34 : .26); if (F) piano(t, bass - 12 < 28 ? bass : bass - 12, .2);
       if (last) { [50, 57, 62, 66, 74].forEach((m, i) => piano(t + i * .09, m, .2)); }
       else { const pat = F ? [0, 2, 1, 3, 2, 1, 3, 2] : [0, 1, 2, 3]; pat.forEach((k, i) => piano(t + i * BAR / pat.length, v[k], (F ? .15 : .17) * (i % 2 ? .8 : 1))); }
-      const mel = TUNE[TALL ? TALL_TUNE[b] : b % 4]; if (!on(b, 'camera', 'darkroom') && !last) for (const [q, , m] of mel) { const c = v.map(x => x % 12); let n = m; if (q === 0) while (!c.includes(n % 12)) n--; piano(t + q * BEAT, n, soft(b) ? .24 : .3); if (F && late(b)) piano(t + q * BEAT, n + 12, .1); }
+      for (const [q, , m] of M[ARR[b][1]]) { const u = t + q * BEAT, box = on(b, 'camera', 'title'); if (box) bell(u, m + 12, .1); else { piano(u, m, soft(b) ? .25 : .3); if (F && late(b)) piano(u, m + 12, .1); if (b >= COUNTBAR - 3) bell(u, m + 12, .05); } }
+      if (last) [74, 78, 81, 86, 90].forEach((m, i) => bell(t + .3 + i * .16, m, .06));
+      if (F) for (let e = 0; e < 8; e++) for (const f of [6200, 8300]) burst(t + e * BEAT / 2, f, 9, e % 2 ? .05 : .085, .075, mus); // 썰매방울
       // 스트링 패드: 살짝 어긋난 톱니파 + 저역 필터
       const lv = F ? .021 : b < 1 ? .008 : .013; at(t, () => { const pf = filt('lowpass', F ? 1900 : 900, .3, mus), ps = gain(.8, rev); pf.connect(ps); pf.frequency.setValueAtTime(F ? 1300 : 600, t); pf.frequency.linearRampToValueAtTime(F ? 2300 : 1000, t + BAR);
       for (const m of [bass + 12, ...v]) for (const [det, pan] of [[-8, -.7], [7, .7]]) { const o = ac.createOscillator(), g = gain(0, pf), p = ac.createStereoPanner(); o.type = 'sawtooth'; o.frequency.value = hz(m); o.detune.value = det + r() * 3; p.pan.value = pan; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(lv, t + .7); g.gain.setValueAtTime(lv, t + BAR - .1); g.gain.linearRampToValueAtTime(0, Math.min(DURATION, t + BAR + .75)); o.connect(p).connect(g); o.start(t); o.stop(Math.min(DURATION, t + BAR + .8)); } });
@@ -59,8 +67,8 @@ export async function renderAudio({ synth = true } = {}) {
           for (let e = 0; e < 4; e++) burst(bt + e * BEAT / 4, 9000, .8, (e === 2 ? .055 : e ? .02 : .034), e === 2 ? .09 : .035, mus, 'highpass'); }
       }
     });
-    for (const t of [S.strip, S.cuts, S.table, S.finale]) { burst(t, 5200, .3, .16, 2.1, mus, 'highpass'); burst(t, 5200, .3, .1, 1.4, rev, 'highpass'); }
-    for (const t1 of [S.strip, S.cuts, S.finale]) { const t0 = t1 - BAR * .9, g = gain(0, mus), f = filt('bandpass', 500, .8, g); f.frequency.setValueAtTime(400, t0); f.frequency.exponentialRampToValueAtTime(6500, t1); g.gain.setValueAtTime(.0005, t0); g.gain.exponentialRampToValueAtTime(.14, t1 - .02); g.gain.linearRampToValueAtTime(0, t1); play(N, t0, f, { dur: BAR * .9 }); }
+    for (const t of [S.strip, S.cuts, S.table, S.finale + BAR]) { burst(t, 5200, .3, .16, 2.1, mus, 'highpass'); burst(t, 5200, .3, .1, 1.4, rev, 'highpass'); }
+    for (const t1 of [S.strip, S.cuts, S.finale + BAR]) { const t0 = t1 - BAR * .9, g = gain(0, mus), f = filt('bandpass', 500, .8, g); f.frequency.setValueAtTime(400, t0); f.frequency.exponentialRampToValueAtTime(6500, t1); g.gain.setValueAtTime(.0005, t0); g.gain.exponentialRampToValueAtTime(.14, t1 - .02); g.gain.linearRampToValueAtTime(0, t1); play(N, t0, f, { dur: BAR * .9 }); }
   }
   // ---- 효과음 ----
   const shutter = (t, v = 1) => { burst(t, 3400, 1.4, .75 * v, .028); burst(t + .012, 950, 1.2, .55 * v, .05); burst(t + .062, 2500, 1.3, .6 * v, .035); burst(t + .07, 480, 1, .4 * v, .07); burst(t + .062, 2500, 1, .16 * v, .1, rev); };
@@ -74,7 +82,13 @@ export async function renderAudio({ synth = true } = {}) {
   for (const b of TALL ? [0, 1, 2, 2.5, 4, 5, 6, 6.5, 7, 8, 10, 10.5, 11] : [0, 1, 2, 4, 5, 6, 8, 8.5, 9, 9.5, 10]) shutter(S.cuts + b * BEAT, b ? .62 : .95); shutter(S.table - .02, .7);
   for (const b of TALL ? [0, .75, 1.5, 2.25, 3, 3.75, 5.5] : [0, 1, 2, 3, 4, 5, 7]) thud(S.table + b * BEAT, 1);
   const pr = rng(8); for (let t = S.letter + (TALL ? .35 : .55); t < S.letter + (TALL ? 5.5 : 7.05); t += .1 + pr() * .11) { const d = .05 + pr() * .09, g = gain(0, sfx); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.05 + pr() * .04, t + d * .4); g.gain.linearRampToValueAtTime(0, t + d); play(N, t, filt('bandpass', 3300 + pr() * 1800, 1.1, g), { off: pr() * 3, dur: d }); }
-  { const t = S.finale, g = gain(0, sfx), f = filt('bandpass', 700, .5, g); f.frequency.setValueAtTime(350, t); f.frequency.exponentialRampToValueAtTime(1900, t + .9); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.26, t + .35); g.gain.linearRampToValueAtTime(0, t + 1.7); play(N, t, f, { dur: 1.8 }); }
+  // 3·2·1, 자정의 큰 종, 그리고 화면과 같은 박자로 터지는 불꽃
+  for (const q of [0, 1, 2]) { tone(S.finale + q * BEAT, 1000, 990, .16, .12, sfx); burst(S.finale + q * BEAT, 2600, 2, .3, .03); }
+  const toll = (t, v) => { for (const [k, a, d] of [[.5, .5, 7], [1, 1, 6], [1.19, .5, 4.5], [1.5, .3, 3.4], [2.01, .36, 2.8], [2.74, .2, 1.6], [3.76, .1, .9]]) if (t < DURATION) at(t, () => { const o = ac.createOscillator(), g = gain(0, mus), w = gain(.5, rev), e = Math.min(DURATION, t + d); g.connect(w); o.frequency.value = 146.83 * k; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * a, t + .012); g.gain.exponentialRampToValueAtTime(.0003, t + d); o.connect(g); o.start(t); o.stop(e); }); };
+  toll(S.finale + BAR, .2); toll(S.finale + BAR * 3, .13);
+  const fr = rng(41), boom = (t, v) => { const p = ac.createStereoPanner(); p.pan.value = fr() * 1.4 - .7; p.connect(sfx); tone(t, 92 + fr() * 30, 34, .5 * v, .5, p); burst(t, 420, .5, .5 * v, .5, p, 'lowpass'); burst(t, 1200, .4, .12 * v, 1.1, rev); for (let i = 0; i < 16; i++) burst(t + .22 + fr() * .75, 3200 + fr() * 4200, 3, (.03 + fr() * .06) * v, .014, p); };
+  { const t0 = S.finale + 1.7, g = gain(0, sfx), o = ac.createOscillator(); o.frequency.setValueAtTime(620, t0); o.frequency.exponentialRampToValueAtTime(2100, t0 + .72); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.035, t0 + .2); g.gain.linearRampToValueAtTime(0, t0 + .76); o.connect(g); o.start(t0); o.stop(t0 + .8); }
+  boom(S.finale + BAR, 1); for (let t = BAR + BEAT; t < 8.2; t += BEAT) boom(S.finale + t, .34 + fr() * .2);
   shutter(S.finale + 4.4, .8);
 
   later.sort((a, b) => a[0] - b[0]); let i = 0; const flush = until => { while (i < later.length && later[i][0] < until) later[i++][1](); }, STEP = 1.25, LEAD = .1;

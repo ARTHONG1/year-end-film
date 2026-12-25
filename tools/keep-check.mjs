@@ -1,13 +1,13 @@
 // node tools/keep-check.mjs [상황…] → 저장 창·다운로드 안내, 자동 보관의 동의·삭제·만료, 그래픽이 돌아오지 않는 경우를 점검한다
 import { launch } from './pw.mjs'; import { pathToFileURL } from 'url'; import { statSync } from 'fs';
-const want = process.argv.slice(2), FILE = pathToFileURL(process.env.FILE ?? '졸업필름.html').href, b = await launch(); let fails = 0;
+const want = process.argv.slice(2), FILE = pathToFileURL(process.env.FILE ?? '연말필름.html').href, b = await launch(); let fails = 0;
 const ok = (n, v, x = '') => { if (!v) fails++; console.log(v ? '  통과' : '  실패!!', n, x); };
 // 저장 창 흉내. __pick: ok | cancel | quota | denied | short | once(한 번 실패하고 다음은 성공)
 const PICK = () => { window.__pick = 'ok'; window.__files = {}; window.__order = []; window.showSaveFilePicker = async o => {
   __order.push('pick'); const m = __pick; if (m === 'cancel') throw new DOMException('The user aborted a request.', 'AbortError'); if (m === 'once') __pick = 'ok'; const name = o.suggestedName, f = { data: new Blob([]), removed: false }; __files[name] = f; let tmp = null;
   return { name, getFile: async () => ({ size: m === 'short' ? f.data.size - 1 : f.data.size }), remove: async () => { f.removed = true; }, createWritable: async () => { if (m === 'denied') throw new DOMException('x', 'NotAllowedError'); return { write: async d => { if (m === 'quota' || m === 'once') throw new DOMException('x', 'QuotaExceededError'); tmp = d; await new Promise(r => setTimeout(r, 300)); }, close: async () => { f.data = tmp; }, abort: async () => {} }; } };
 }; };
-const COUNT = async () => { const d = await new Promise((r, n) => { const q = indexedDB.open(document.getElementById('ppt') ? 'graduation-film' : 'graduation-film-tall'); q.onsuccess = () => r(q.result); q.onerror = n; }), o = {}; for (const s of d.objectStoreNames) o[s] = await new Promise(r => { const q = d.transaction(s).objectStore(s).count(); q.onsuccess = () => r(q.result); }); d.close(); return o; };
+const COUNT = async () => { const d = await new Promise((r, n) => { const q = indexedDB.open(document.getElementById('ppt') ? 'year-end-film' : 'year-end-film-tall'); q.onsuccess = () => r(q.result); q.onerror = n; }), o = {}; for (const s of d.objectStoreNames) o[s] = await new Promise(r => { const q = d.transaction(s).objectStore(s).count(); q.onsuccess = () => r(q.result); }); d.close(); return o; };
 const total = async p => Object.values(await p.evaluate(COUNT)).reduce((a, v) => a + v, 0);
 const ready = p => p.waitForFunction(() => document.documentElement.dataset.ready, null, { timeout: 180000 }), inn = p => p.waitForFunction(() => !stage.classList.contains('hero') && !document.documentElement.classList.contains('enter'));
 const T = (p, id) => p.evaluate(id => document.getElementById(id).textContent, id), says = (p, id, re, ms = 60000) => p.waitForFunction(([id, s]) => new RegExp(s).test(document.getElementById(id).textContent), [id, re.source], { timeout: ms });

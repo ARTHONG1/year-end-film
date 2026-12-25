@@ -244,3 +244,8 @@ export function script(g, s, z) {
     },
   };
 }
+
+// 불꽃이 하늘에 쓰는 글자의 획의 중심선. 획으로 못 그리는 글자(이모지 등)는 빈칸으로 둔다
+export function strokesOf(s) {
+  let x = 0; return chars(String(s).normalize('NFC')).map(ch => { const q = glyph('pen', ch), adv = q ? q.adv : .5, o = { ch, x, adv, strokes: q ? q.polys.map(({ c, w }) => ({ c, w })) : [] }; x += adv; return o; });
+}

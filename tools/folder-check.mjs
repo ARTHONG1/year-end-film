@@ -1,9 +1,9 @@
 // node tools/folder-check.mjs → 폴더 고르기와 끌어다 놓기: 하위 폴더, 이름순, 숨은 파일·다른 파일 제외, 60장 넘는 폴더, 사진 없는 폴더
 import { launch } from './pw.mjs'; import { pathToFileURL } from 'url'; import { copyFileSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'fs'; import { resolve } from 'path';
-const D = '.shots/folder/', FILE = process.env.FILE ?? '졸업필름.html', URLS = /^https?:/.test(FILE) ? [FILE] : [pathToFileURL(FILE).href, ...(process.env.HTTP ? [process.env.HTTP] : [])], num = i => `.shots/num/${String(i).padStart(2, '0')}.jpg`;
+const D = '.shots/folder/', FILE = process.env.FILE ?? '연말필름.html', URLS = /^https?:/.test(FILE) ? [FILE] : [pathToFileURL(FILE).href, ...(process.env.HTTP ? [process.env.HTTP] : [])], num = i => `.shots/num/${String(i).padStart(2, '0')}.jpg`;
 let fails = 0; const ok = (n, v, x = '') => { if (!v) fails++; console.log(v ? '통과' : '실패!!', n, x); };
-rmSync(D, { recursive: true, force: true }); for (const d of ['졸업 사진/체육대회', '많음', '빈것']) mkdirSync(D + d, { recursive: true });
-const S = D + '졸업 사진/'; for (const [n, i] of [['사진 1.jpg', 1], ['사진 2.jpg', 2], ['사진 10.JPG', 3], ['체육대회/a.jpg', 4], ['체육대회/b.jpg', 5]]) copyFileSync(num(i), S + n);
+rmSync(D, { recursive: true, force: true }); for (const d of ['올해 사진/여름휴가', '많음', '빈것']) mkdirSync(D + d, { recursive: true });
+const S = D + '올해 사진/'; for (const [n, i] of [['사진 1.jpg', 1], ['사진 2.jpg', 2], ['사진 10.JPG', 3], ['여름휴가/a.jpg', 4], ['여름휴가/b.jpg', 5]]) copyFileSync(num(i), S + n);
 copyFileSync(num(9), S + '._사진 1.jpg'); writeFileSync(S + '.DS_Store', 'x'); writeFileSync(S + '명단.txt', 'x'); writeFileSync(D + '빈것/메모.txt', 'x');
 for (let i = 1; i <= 130; i++) copyFileSync(num((i - 1) % 60 + 1), `${D}많음/IMG_${i}.jpg`); // 읽기 한 번에 100개라 130개로 본다
 const deckOf = f => { const s = readFileSync(f, 'utf8'), o = '<script id="deck" type="application/json">', a = s.indexOf(o) + o.length; return JSON.parse(s.slice(a, s.indexOf('</script>', a))).photos.filter(p => !p.code).map(p => p.src); };

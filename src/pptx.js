@@ -12,7 +12,7 @@ const jpg = c => c.toDataURL('image/jpeg', .9);
 
 function crop(p, w, h) { const k = Math.min(1.4, 1700 / Math.max(w, h)), [c, g] = mk(Math.max(2, Math.round(w * k)), Math.max(2, Math.round(h * k))); g.imageSmoothingQuality = 'high'; drawCover(g, p, 0, 0, c.width, c.height); return jpg(c); }
 
-export async function exportPptx(film, { title = '졸업 필름', onProgress = () => {}, signal } = {}) {
+export async function exportPptx(film, { title = '연말 필름', onProgress = () => {}, signal } = {}) {
   const px = new PptxGenJS(); px.defineLayout({ name: 'FILM', width: W / IN, height: H / IN }); px.layout = 'FILM'; px.title = title;
   const [mc, mg] = mk(8, 8), list = film.active;
   for (const [n, s] of list.entries()) {
@@ -52,7 +52,7 @@ export async function exportPptx(film, { title = '졸업 필름', onProgress = (
       if (pol) { const h = r.h - m - ph; slide.addText(r.caption || ' ', { ...at(...put(0, r.h / 2 - h / 2, pw, h)), rotate: R, fontFace: FACE.pen, fontSize: Math.max(8, fitFont(mg, r.caption || ' ', F.pen, r.w * .125, pw) / 2), color: '33302F', align: 'center', valign: 'middle', margin: 0, wrap: false, objectName: `${G}글자 ${i}` }); }
     }
     if (pl.shade && flat) { const [c, g] = mk(1240, H); pl.shade(g, 1); slide.addImage({ data: c.toDataURL('image/png'), ...at(0, 0, 1240, H), objectName: '글자 뒤 그늘', altText: '그늘' }); }
-    if (pl.mosaic) pl.texts.forEach(t => { if (t.k === 'date') Object.assign(t, { x: 1360, y: 1004, w: 500, h: 56, size: 28 }); }); /* 밀착 인화지 아래쪽 여백으로 옮긴다 */ if (pl.mosaic) pl.texts.push({ s: 'GRAD 400', x: 60, y: 1004, w: 500, h: 56, font: 'sans', size: 28, color: 'FF9A45' });
+    if (pl.mosaic) pl.texts.forEach(t => { if (t.k === 'date') Object.assign(t, { x: 1360, y: 1004, w: 500, h: 56, size: 28 }); }); /* 밀착 인화지 아래쪽 여백으로 옮긴다 */ if (pl.mosaic) pl.texts.push({ s: 'YEAR 365', x: 60, y: 1004, w: 500, h: 56, font: 'sans', size: 28, color: 'FF9A45' });
     let q = 0;
     for (const t of pl.texts) {
       if (t.rule) { slide.addShape('line', { ...at(t.x, t.y, t.w, 0), line: { color: t.color, width: 1.25 }, objectName: '줄' }); continue; } if (!t.s?.trim()) continue;

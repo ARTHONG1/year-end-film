@@ -3,7 +3,7 @@ const DAY = 864e5; export const DAYS = 7;
 let db = null;
 const ask = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const open = () => db ??= new Promise((ok, no) => {
-  const r = indexedDB.open(TALL ? 'graduation-film-tall' : 'graduation-film', 1); r.onupgradeneeded = () => { r.result.createObjectStore('work', { keyPath: 'id' }); r.result.createObjectStore('file'); r.result.createObjectStore('consent'); };
+  const r = indexedDB.open(TALL ? 'year-end-film-tall' : 'year-end-film', 1); r.onupgradeneeded = () => { r.result.createObjectStore('work', { keyPath: 'id' }); r.result.createObjectStore('file'); r.result.createObjectStore('consent'); };
   r.onsuccess = () => { const d = r.result; d.onclose = () => { db = null; }; d.onversionchange = () => { d.close(); db = null; }; ok(d); }; r.onerror = () => no(r.error); r.onblocked = () => no(new Error('blocked'));
 }).catch(e => { db = null; throw e; });
 // 거래 하나가 통째로 끝나야 성공이다. 도중에 실패하면 이전 사본이 그대로 남는다

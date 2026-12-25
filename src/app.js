@@ -9,10 +9,10 @@ import { script, inked, F } from './glyph.js';
 
 const SRC = '<!doctype html>\n' + document.documentElement.outerHTML; // 내용만 갈아 끼워 다시 저장하려고 처음 모습을 보관한다
 const $ = id => document.getElementById(id), MAX = 60, SIDE = 2048, OPEN = '<script id="deck" type="application/json">';
-const deck = JSON.parse($('deck').textContent), day = new Date(), today = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+const deck = JSON.parse($('deck').textContent), day = new Date(), lastDay = `${day.getFullYear() - (day.getMonth() < 2 ? 1 : 0)}-12-31`; // 1, 2월에 열면 막 지나간 해를 돌아본다
 
-const T = { name: '김하늘', school: '한빛고등학교', date: today, from: '너의 친구들', message: '함께 웃던 교실도\n늘 걷던 복도도\n이제는 추억이 되겠지.\n어디에 있든 너답게 빛나길.\n졸업 진심으로 축하해!', big: '졸업', end: '졸업을 축하해', cap0: '우리의 봄', cap1: '평생 친구', cap2: '고마워', cap3: '김하늘', line0: '안녕, 우리의 교실', line1: '수고했어', line2: '또 만나자', line3: '사랑해', ...deck.text };
-const LABEL = { name: ['졸업하는 사람', 20], school: ['학교', 24], date: ['졸업식 날짜'], from: ['보내는 사람', 20], message: ['편지', 400], big: ['큰 제목', 8], end: ['마지막 인사', 16] };
+const T = { name: '우리 가족', school: '열두 달의 기록', date: lastDay, from: '하늘', message: '별일 없던 하루들이\n사진 속에 모여\n한 해가 되었네.\n함께라서 참 따뜻했어.\n새해에도 잘 부탁해!', big: '올 한 해', end: '새해 복 많이 받아', cap0: '참 좋았던 날', cap1: '우리 함께', cap2: '고마워', cap3: '우리 가족', line0: '올해도 수고했어', line1: '많이 웃었지', line2: '새해에도 함께', line3: '사랑해', ...deck.text };
+const LABEL = { name: ['영상의 주인공', 20], school: ['작은 제목', 24], date: ['한 해의 마지막 날'], from: ['보내는 사람', 20], message: ['편지', 400], big: ['큰 제목', 8], end: ['마지막 인사', 16] };
 for (let i = 0; i < 4; i++) { LABEL['cap' + i] = LABEL['line' + i] = [`폴라로이드 ${i + 1}에 쓸 말`, 14]; }
 const FIELDS = { camera: ['date'], title: ['big', 'name', 'school', 'date'], strip: [], darkroom: [], cuts: ['date'], table: ['cap0', 'cap1', 'cap2', 'cap3', 'date'], line: ['line0', 'line1', 'line2', 'line3'], letter: ['name', 'message', 'from', 'date'], finale: ['end', 'name', 'school', 'date'] };
 const usedBy = k => Object.keys(FIELDS).filter(id => FIELDS[id].includes(k));
@@ -32,8 +32,8 @@ const scene = id => SCENES.find(s => s.id === id), el = (t, o = {}, ...c) => { c
 // 준비하는 동안 제목이 손글씨로 써지고, 다 되면 그 뒤에서 필름이 돌아간다
 let intro = true, signTo = 0, signed = 0; const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, peek = [0, 0], aimAt = [0, 0], BEHIND = [document.querySelector('header'), document.querySelector('.bar'), $('reel'), $('note'), $('sound'), $('panel')];
 {
-  const brand = () => { const lg = inked($('logo').getContext('2d')), lw = script(lg, '졸업 필름', 92).width; $('logo').width = Math.ceil(lw + 16); $('logo').height = 104; lg.fillStyle = '#f6ead6'; lg.font = F.pen(92); lg.fillText('졸업 필름', 8, 82); }; brand(); $('logo').addEventListener('contextrestored', brand);
-  const g = inked($('sign').getContext('2d')), z = 1480 / script(g, '졸업 필름', 100).width * 100, word = script(g, '졸업 필름', z); $('sign').height = Math.ceil(z * 1.16); g.fillStyle = '#fff3dc';
+  const brand = () => { const lg = inked($('logo').getContext('2d')), lw = script(lg, '연말 필름', 92).width; $('logo').width = Math.ceil(lw + 16); $('logo').height = 104; lg.fillStyle = '#f6ead6'; lg.font = F.pen(92); lg.fillText('연말 필름', 8, 82); }; brand(); $('logo').addEventListener('contextrestored', brand);
+  const g = inked($('sign').getContext('2d')), z = 1480 / script(g, '연말 필름', 100).width * 100, word = script(g, '연말 필름', z); $('sign').height = Math.ceil(z * 1.16); g.fillStyle = '#fff3dc';
   const ink = () => { const to = calm ? signTo : signed + Math.min(.02, (signTo - signed) * .14 + .0004); if (to > signed) { word.draw(g, 20, z * .9, signed * word.total, Math.min(1.001, to) * word.total); signed = to; } if (signed < 1 && intro) requestAnimationFrame(ink); }; ink();
   $('sign').addEventListener('contextrestored', () => { g.fillStyle = '#fff3dc'; word.draw(g, 20, z * .9, 0, signed * word.total); });
   BEHIND.forEach(e => { e.inert = true; });
@@ -50,7 +50,7 @@ function enter(then, glide = true) {
 $('stage').addEventListener('pointermove', e => { if (intro && e.pointerType === 'mouse') { aimAt[0] = e.clientX / innerWidth * 2 - 1; aimAt[1] = e.clientY / innerHeight * 2 - 1; } });
 $('other').hidden = !!deck.id || !location.protocol.startsWith('http'); // 저장한 HTML은 그 안의 영상만 연다
 $('intro').onclick = e => e.stopPropagation(); $('make').onclick = () => enter(); $('watch').onclick = () => enter(() => { at = null; pos = 0; $('full').onclick(); }, false);
-if (deck.text) { $('lead').textContent = [T.school, T.name].map(s => s.trim()).filter(Boolean).join(' ') || '졸업을 축하해요'; $('watch').textContent = '영상 보기'; $('make').textContent = '고치기'; $('watch').classList.add('main'); $('make').classList.remove('main'); $('watch').after($('make')); }
+if (deck.text) { $('lead').textContent = [T.school, T.name].map(s => s.trim()).filter(Boolean).join(' ') || '올 한 해의 필름'; $('watch').textContent = '영상 보기'; $('make').textContent = '고치기'; $('watch').classList.add('main'); $('make').classList.remove('main'); $('watch').after($('make')); }
 
 // ---------- 사진 ----------
 let losses = 0; // 그래픽 장치가 멈춘 횟수. 그때마다 그려 둔 그림이 모두 지워진다
@@ -165,7 +165,7 @@ async function flush(ids = [...todo]) {
   clearTimeout(timer); if (!ids.length || !film.ready) return; ids.forEach(i => todo.delete(i)); film.deck.data = data(); await film.rebuild(ids); thumbs(ids); if (!playing && !live) show(pos);
   if (todo.size) { clearTimeout(timer); timer = setTimeout(flush, 350); } else document.documentElement.dataset.built = (+document.documentElement.dataset.built || 0) + 1;
 }
-function data() { const v = k => T[k].trim(), [y, m, d] = (v('date') || today).split('-'); return { name: v('name'), school: v('school'), from: v('from'), message: v('message') || '졸업을 진심으로 축하해!', big: v('big'), end: v('end'), year: y, date: `'${y.slice(-2)} ${m} ${d}`, caps: [0, 1, 2, 3].map(i => v('cap' + i)), lineCaps: [0, 1, 2, 3].map(i => v('line' + i)) }; }
+function data() { const v = k => T[k].trim(), [y, m, d] = (v('date') || lastDay).split('-'); return { name: v('name'), school: v('school'), from: v('from'), message: v('message') || '올 한 해도 정말 고마웠어!', big: v('big'), end: v('end'), year: String(y - (m <= 2 ? 1 : 0)), next: String(+y + (m <= 2 ? 0 : 1)), date: `'${y.slice(-2)} ${m} ${d}`, caps: [0, 1, 2, 3].map(i => v('cap' + i)), lineCaps: [0, 1, 2, 3].map(i => v('line' + i)) }; }
 
 // ---------- 화면에서 바로 바꾸기 ----------
 const pct = v => Math.min(1, Math.max(0, v)), here = () => { if (at) return at; const { s, t } = film.locate(pos); return { id: s.id, t }; };
@@ -297,10 +297,10 @@ function whyNot(e) {
 // 저장 창이 있는 브라우저에서는 위치를 고르고 끝까지 쓴 것을 확인한다. 없으면 다운로드를 요청할 뿐 결과는 알 수 없다
 const KIND = { mp4: ['MP4 영상', 'video/mp4'], pptx: ['PowerPoint 문서', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'], html: ['HTML 파일', 'text/html'] }, SAME = ' 편집한 내용은 그대로 있어요.';
 const offer = (...list) => { if (stuck) list.push(...(list.length ? [] : [['HTML 저장', () => $('html').onclick()]]), ['이번만 보관하고 새로고침', onceMore]); $('acts').hidden = !list.length; $('acts').replaceChildren(...list.map(([textContent, onclick], i) => el('button', { type: 'button', className: i ? 'btn' : 'btn main', textContent, onclick }))); };
-const fileName = ext => `졸업필름${TALL ? '_세로' : ''}${T.name.trim() ? '_' + T.name.trim().replace(/[\\/:*?"<>|]/g, '') : ''}.${ext}`;
+const fileName = ext => `연말필름${TALL ? '_세로' : ''}${T.name.trim() ? '_' + T.name.trim().replace(/[\\/:*?"<>|]/g, '') : ''}.${ext}`;
 async function place(ext) { // 고른 위치, 고르지 않았으면 false, 저장 창을 쓸 수 없으면 null
   if (typeof showSaveFilePicker !== 'function') return null;
-  try { return await showSaveFilePicker({ id: 'graduation-film', suggestedName: fileName(ext), types: [{ description: KIND[ext][0], accept: { [KIND[ext][1]]: ['.' + ext] } }] }); } catch (e) { if (e.name === 'AbortError') return false; console.warn('저장 창을 쓸 수 없음', e); return null; }
+  try { return await showSaveFilePicker({ id: 'year-end-film', suggestedName: fileName(ext), types: [{ description: KIND[ext][0], accept: { [KIND[ext][1]]: ['.' + ext] } }] }); } catch (e) { if (e.name === 'AbortError') return false; console.warn('저장 창을 쓸 수 없음', e); return null; }
 }
 async function tidy(to) { try { if (to && !(await to.getFile()).size) await to.remove(); } catch {} } // 저장 창이 먼저 만들어 둔 빈 파일을 치운다
 function settle(m) { if (m.ext === 'html') saved = m.rev; if (url) URL.revokeObjectURL(url); url = null; offer(); }
@@ -336,7 +336,7 @@ $('mp4').onclick = () => saving('mp4', async (signal, onProgress, onStatus) => {
   onStatus('음악을 연주하고 있어요'); const a = await sound(), { blob, codec, way, tried } = await exportMp4(film, a, { signal, onProgress, onStatus, height: +$('size').value }); document.documentElement.dataset.mp4 = JSON.stringify({ way, codec, tried });
   odd = codec === 'avc/aac' ? '' : ' 이 기기에서는 다른 형식으로 저장해서 일부 재생 프로그램에서 열리지 않을 수 있어요. 나눠 주기 전에 재생할 컴퓨터에서 먼저 열어 보세요.'; return blob;
 });
-if (!TALL) $('ppt').onclick = () => saving('pptx', (signal, onProgress) => exportPptx(film, { signal, onProgress, title: `${T.name} 졸업 필름` }));
+if (!TALL) $('ppt').onclick = () => saving('pptx', (signal, onProgress) => exportPptx(film, { signal, onProgress, title: `${T.name} 연말 필름` }));
 // 지금 작업의 글과 배치. 사진과 음악 내용은 key로 따로 찾는다
 function snap() {
   const idx = p => photos.indexOf(p); return { text: { ...T }, off: [...film?.off ?? []], music: music && (({ name, start, vol, sfx, key }) => ({ name, start, vol, sfx, key }))(music), pins: Object.fromEntries(Object.entries(pins).map(([k, o]) => [k, Object.fromEntries(Object.entries(o).map(([i, p]) => [i, idx(p)]))])), photos: photos.map(p => ({ ...(p.code ? { code: p.code } : { key: p.key }), fx: p.fx, fy: p.fy, mine: p.mine, solo: p.solo })) };
@@ -426,7 +426,7 @@ $('view').addEventListener('webglcontextrestored', () => { back?.(true); if (stu
 // 화면을 켜지 못했을 때: 3D가 막힌 것과 그 밖의 까닭을 나눠 알려 준다. 보관한 작업은 지울 수만 있다
 async function dead() {
   let gl = null; try { gl = $('view').getContext('webgl2'); } catch {} const off = !gl || gl.isContextLost(), again = performance.getEntriesByType('navigation')[0]?.type === 'reload' ? '다시 열었지만 아직 ' : '';
-  down = true; face2(); wait(null); bare(); $('stage').hidden = true; $('blockName').textContent = again + (off ? '3D 화면을 켤 수 없어요' : '졸업 필름을 열지 못했어요'); $('blockGl').hidden = !off; $('blockEtc').hidden = off; $('block').hidden = false;
+  down = true; face2(); wait(null); bare(); $('stage').hidden = true; $('blockName').textContent = again + (off ? '3D 화면을 켤 수 없어요' : '연말 필름을 열지 못했어요'); $('blockGl').hidden = !off; $('blockEtc').hidden = off; $('block').hidden = false;
   await survey().catch(e => { console.warn(e); face2({ ok: false }); });
 }
 $('retry').onclick = () => { leaving = true; location.reload(); };

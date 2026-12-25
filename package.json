@@ -1,9 +1,9 @@
 {
-  "name": "film-camera-graduation",
+  "name": "film-camera-year-end",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "python3 -m http.server 5178 --bind 127.0.0.1",
+    "dev": "python3 -m http.server 5183 --bind 127.0.0.1",
     "build": "node tools/build.mjs"
   },
   "devDependencies": {

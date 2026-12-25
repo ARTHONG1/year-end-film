@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mk, tex, rng, TAU, drawCover, F, lerp, clamp, fitFont } from './util.js';
 import { GLSL_NOISE } from './post.js';
 
@@ -82,7 +81,7 @@ export function filmCamera(year) {
   const L = new THREE.Group(); L.position.set(-.2, -.1, 1.6); G.add(L); const lathe = (pts, m) => { const o = M(new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(...p)), 96), m, 0, 0, 0, L); o.rotation.x = Math.PI / 2; return o; };
   lathe([[3.25, 0], [3.25, .32], [3.12, .42], [2.9, .42]], shiny); lathe([[2.92, .4], [2.92, .95], [2.85, 1.0]], black); { const o = M(knurl(2.98, .75, 90), black, 0, 0, 1.0, L); } lathe([[2.8, 1.75], [2.8, 2.15], [2.72, 2.2]], chrome); { M(knurl(2.72, .55, 60), black, 0, 0, 2.2, L); }
   lathe([[2.62, 2.75], [2.62, 3.4], [2.55, 3.52], [2.42, 3.52], [2.36, 3.4], [2.3, 3.1], [1.86, 2.75]], black);
-  { const [c, g] = mk(1024, 1024), s = `GRADUATION  1:1.4  f=50mm   ·   CLASS OF ${year}   ·   `; g.fillStyle = '#0d0d0f'; g.fillRect(0, 0, 1024, 1024); g.fillStyle = '#efe6d4'; g.font = F.sans(52); g.textAlign = 'center';[...s].forEach((ch, i) => { g.save(); g.translate(512, 512); g.rotate(i / s.length * TAU); g.fillText(ch, 0, -424); g.restore(); }); const o = M(new THREE.RingGeometry(1.86, 2.36, 96), new THREE.MeshStandardMaterial({ map: tex(c), roughness: .42, metalness: .3 }), 0, 0, 3.0, L); }
+  { const [c, g] = mk(1024, 1024), s = `YEAR END  1:1.4  f=50mm   ·   365 DAYS OF ${year}   ·   `; g.fillStyle = '#0d0d0f'; g.fillRect(0, 0, 1024, 1024); g.fillStyle = '#efe6d4'; g.font = F.sans(52); g.textAlign = 'center';[...s].forEach((ch, i) => { g.save(); g.translate(512, 512); g.rotate(i / s.length * TAU); g.fillText(ch, 0, -424); g.restore(); }); const o = M(new THREE.RingGeometry(1.86, 2.36, 96), new THREE.MeshStandardMaterial({ map: tex(c), roughness: .42, metalness: .3 }), 0, 0, 3.0, L); }
   const dome = (r, bulge, z, m) => { const R = (r * r + bulge * bulge) / (2 * bulge), g = new THREE.SphereGeometry(R, 64, 32, 0, TAU, 0, Math.asin(r / R)); g.rotateX(Math.PI / 2); g.translate(0, 0, bulge - R); return M(g, m, 0, 0, z, L); };
   lathe([[1.9, 2.95], [1.5, 1.9], [1.3, .9], [0, .85]], new THREE.MeshStandardMaterial({ color: '#060608', roughness: .6, side: 2 }));
   dome(1.25, .25, 1.0, glass('#120a1c', 1));
@@ -100,25 +99,47 @@ export function filmCamera(year) {
   const iris = o => blades.children.forEach(b => { b.userData.m.position.x = -.5; b.userData.m.position.y = lerp(.06, 1.5, o); });
   return { G, L, lever, button, iris, pupilMat };
 }
-// ---------- 학사모 ----------
-export function capGeometry() {
-  const b = new THREE.BoxGeometry(9.6, .22, 9.6, 8, 1, 8), P = b.attributes.position; for (let i = 0; i < P.count; i++) P.setY(i, P.getY(i) + 1.9 - .012 * (P.getX(i) ** 2 + P.getZ(i) ** 2) * .45); b.computeVertexNormals();
-  const s = new THREE.CylinderGeometry(3.15, 3.35, 2.5, 48, 1, true); s.translate(0, .55, 0); return mergeGeometries([b, s]);
+// ---------- 탁상달력 ----------
+const MONTH = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'], TINT = ['#3f5f86', '#6d5a8c', '#4f8a5b', '#d9798c', '#3f9a78', '#2f8aa8', '#1f74b8', '#d9822e', '#b8742c', '#b5482c', '#7a5236', '#a8242c'];
+function monthPage(year, m) { // 그해 그달의 실제 날짜로 그린다
+  const W = 720, H = 600, [c, g] = mk(W, H); g.fillStyle = '#fbf6ea'; g.fillRect(0, 0, W, H); g.fillStyle = TINT[m]; g.fillRect(0, 0, W, 176); g.fillStyle = '#fff8ea'; g.textAlign = 'left'; g.font = F.serif(150); g.fillText(String(m + 1), 34, 146); g.textAlign = 'right'; g.font = F.sans(44); g.fillText(MONTH[m], W - 34, 92); g.font = F.sans(34); g.fillText(String(year), W - 34, 142);
+  const first = new Date(Number(year), m, 1).getDay(), days = new Date(Number(year), m + 1, 0).getDate(), X = d => 66 + (d % 7) * 98, Y = d => 262 + Math.floor(d / 7) * 60; g.textAlign = 'center'; g.font = F.sans(20); ['S', 'M', 'T', 'W', 'T', 'F', 'S'].forEach((s, i) => { g.fillStyle = i ? '#8d8272' : '#c0392b'; g.fillText(s, X(i), 210); }); g.font = F.sans(36);
+  for (let d = 1; d <= days; d++) { const q = first + d - 1; g.fillStyle = q % 7 ? '#2c2825' : '#c0392b'; g.fillText(String(d), X(q), Y(q)); }
+  if (m === 11) { const q = first + 30; g.strokeStyle = '#d4202c'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); for (let i = 0; i <= 44; i++) { const a = -2 + i / 44 * 6.9, k = 1 + i * .0045; g.lineTo(X(q) + Math.cos(a) * 41 * k, Y(q) - 13 + Math.sin(a) * 31 * k); } g.stroke(); } return tex(c);
 }
-export function tasselGeometry() {
-  const c = new THREE.CatmullRomCurve3([[0, 2.05, 0], [2, 2.06, 1.2], [4.4, 1.85, 3.2], [4.95, 1.3, 3.6], [5, -.6, 3.65]].map(p => new THREE.Vector3(...p))), a = new THREE.TubeGeometry(c, 30, .09, 8), k = new THREE.CylinderGeometry(.42, .42, .16, 24); k.translate(0, 2.08, 0); const parts = [a, k], r = rng(3);
-  for (let i = 0; i < 26; i++) { const x = (r() - .5) * .42, z = (r() - .5) * .42, t = new THREE.CylinderGeometry(.035, .035, 2.5, 5); t.rotateZ(x * .12); t.translate(5 + x, -1.7 + r() * .1, 3.65 + z); parts.push(t); } const h = new THREE.CylinderGeometry(.24, .3, .5, 16); h.translate(5, -.65, 3.65); parts.push(h); return mergeGeometries(parts);
+/** 넘어가는 탁상달력. turn(0..1): 1월에서 12월까지. 밑면이 y=0이다 */
+export function deskCalendar(year) {
+  const G = new THREE.Group(), w = 9.6, h = 8, A = .3, top = h * Math.cos(A) + .25, card = new THREE.MeshStandardMaterial({ color: '#5a3a2c', roughness: .8 }), wire = new THREE.MeshStandardMaterial({ color: '#e6d3ac', metalness: 1, roughness: .25 });
+  for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(w + .5, h + .3, .12), card), P = new THREE.Group(); b.position.y = -h / 2 - .1; P.position.set(0, top, s * .1); P.rotation.x = -s * A; b.castShadow = b.receiveShadow = true; P.add(b); G.add(P); }
+  const base = new THREE.Mesh(new THREE.BoxGeometry(w + .5, .12, 2 * h * Math.sin(A)), card); base.position.y = .06; base.castShadow = true; G.add(base);
+  const rings = new THREE.InstancedMesh(new THREE.TorusGeometry(.34, .05, 8, 24), wire, 22), o = new THREE.Object3D(); for (let i = 0; i < 22; i++) { const q = (i - 10.5) * .42; o.position.set(q, top + .02, 0); o.rotation.set(0, Math.PI / 2, 0); o.updateMatrix(); rings.setMatrixAt(i, o.matrix); } rings.castShadow = true; G.add(rings);
+  const N = 12, back = new THREE.MeshStandardMaterial({ color: '#efe6d2', roughness: .9, side: THREE.BackSide }), pages = [...Array(12)].map((_, m) => { const g = new THREE.PlaneGeometry(w, h, 1, N), f = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: monthPage(year, m), roughness: .85, bumpMap: paperBump(), bumpScale: .3 })), b = new THREE.Mesh(g, back), P = new THREE.Group(); f.castShadow = b.castShadow = f.receiveShadow = true; P.add(f, b); P.position.y = top; G.add(P); return { P, g }; });
+  G.userData = { top, w, turn(k) { // 종이가 넘어갈 때는 뒤처지는 끝이 휜다
+    pages.forEach(({ P, g }, m) => { const u = m === 11 ? 0 : clamp(k * 11 * .82 - m * .82 + (k >= 1 ? 1 : 0)), e = u * u * (3 - 2 * u), z = .2 + (11 - m) * .02, a = -A - e * (TAU - 2 * A), bend = Math.sin(e * Math.PI) * .95, q = g.attributes.position; let y = -.12, d = z * (1 - 2 * e);
+      for (let r = 0; r <= N; r++) { const f = a + bend * (r / N) ** 1.4; for (const s of [0, 1]) q.setXYZ(r * 2 + s, (s - .5) * w, y, d); y -= Math.cos(f) * h / N; d -= Math.sin(f) * h / N; } q.needsUpdate = true; g.computeVertexNormals(); }); } }; G.userData.turn(0); return G;
 }
-export const capMats = () => [new THREE.MeshPhysicalMaterial({ color: '#15162a', roughness: .82, side: 2, sheen: .7, sheenRoughness: .45, sheenColor: new THREE.Color('#6a78b8') }), new THREE.MeshStandardMaterial({ color: '#d79a34', roughness: .5, metalness: .25 })];
-export function gradCap() { const G = new THREE.Group(), [a, b] = capMats(); for (const [g, m] of [[capGeometry(), a], [tasselGeometry(), b]]) { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; G.add(o); } return G; }
+// ---------- 겨울 책상 ----------
+export function mug() {
+  const G = new THREE.Group(), M = (g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; G.add(o); return o; }, glaze = new THREE.MeshPhysicalMaterial({ color: '#a83228', roughness: .32, clearcoat: .8, clearcoatRoughness: .18, side: 2 }), cream = new THREE.MeshPhysicalMaterial({ color: '#f3e8d2', roughness: .4, clearcoat: .6, side: 2 });
+  M(new THREE.LatheGeometry([[0, 0], [2.35, 0], [2.6, .25], [2.72, 1.6], [2.75, 4.7], [2.68, 4.86]].map(p => new THREE.Vector2(...p)), 64), glaze); M(new THREE.LatheGeometry([[2.68, 4.86], [2.52, 4.8], [2.46, 3.4], [2.3, .5], [0, .4]].map(p => new THREE.Vector2(...p)), 64), cream);
+  for (const y of [1.3, 1.7, 3.6]) M(new THREE.TorusGeometry(2.74, .05, 6, 64), cream).position.y = y; for (const o of G.children.slice(2)) o.rotation.x = Math.PI / 2; const hd = M(new THREE.TorusGeometry(1.25, .32, 14, 30, Math.PI), glaze); hd.rotation.z = -Math.PI / 2; hd.position.set(2.68, 2.5, 0);
+  const coco = M(new THREE.CircleGeometry(2.48, 48), new THREE.MeshPhysicalMaterial({ color: '#4a2414', roughness: .28, clearcoat: .7 })); coco.rotation.x = -Math.PI / 2; coco.position.y = 4.2; const r = rng(6), soft = new THREE.MeshStandardMaterial({ color: '#fff4e4', roughness: .95 });
+  for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + r(), q = .5 + r() * 1.1, o = M(new RoundedBoxGeometry(.86, .62, .86, 4, .24), soft); o.position.set(Math.cos(a) * q, 4.36 + r() * .1, Math.sin(a) * q); o.rotation.set(r() * .3, r() * 3, r() * .3); } return G;
+}
+export function books(list) { // [가로, 두께, 깊이, 색, 틀어진 각]
+  const G = new THREE.Group(), page = new THREE.MeshStandardMaterial({ color: '#e9dcc0', roughness: .95 }); let y = 0;
+  for (const [w, t, d, c, r] of list) { const B = new THREE.Group(), cl = new THREE.MeshStandardMaterial({ color: c, roughness: .72, bumpMap: paperBump(), bumpScale: .5 }), add = (g, m, x, Y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, Y, z); o.castShadow = o.receiveShadow = true; B.add(o); }; add(new THREE.BoxGeometry(w - .3, t - .24, d - .3), page, 0, t / 2, -.05); for (const Y of [.07, t - .07]) add(new THREE.BoxGeometry(w, .14, d), cl, 0, Y, 0); add(new THREE.BoxGeometry(w, t, .14), cl, 0, t / 2, d / 2); B.position.y = y; B.rotation.y = r; G.add(B); y += t; } G.userData.h = y; return G;
+}
+/** 한 장씩 뜯어낸 일력. 1부터 31까지 숫자가 찍혀 있다 */
+export function dayNotes(n, seed) {
+  const map = once('days', () => { const [c, g] = mk(1024, 640), S = 128; for (let i = 0; i < 40; i++) { const x = i % 8 * S, y = (i >> 3) * S, d = i % 31 + 1, red = d % 7 === 0; g.fillStyle = '#fbf5e6'; g.fillRect(x, y, S, S); g.fillStyle = red ? '#c0392b' : '#3a5568'; g.fillRect(x, y, S, 20); g.fillStyle = red ? '#c0392b' : '#2c2825'; g.font = F.serif(74); g.textAlign = 'center'; g.fillText(String(d), x + 64, y + 100); } return tex(c); });
+  const g = new THREE.PlaneGeometry(1.5, 1.7, 5, 5), P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setZ(i, (P.getY(i) - .85) ** 2 * .07 + P.getX(i) ** 2 * .06); g.computeVertexNormals(); const r = rng(seed), cell = new Float32Array(n * 2); for (let i = 0; i < n; i++) cell.set([r() * 8 | 0, r() * 5 | 0], i * 2); g.setAttribute('cell', new THREE.InstancedBufferAttribute(cell, 2));
+  const mat = new THREE.MeshStandardMaterial({ map, roughness: .9, side: 2 }); mat.onBeforeCompile = s => { s.vertexShader = 'attribute vec2 cell;\n' + s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv = (uv+cell)/vec2(8.,5.);'); }; const m = new THREE.InstancedMesh(g, mat, n); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; return m;
+}
 export function filmCan(year) {
-  const G = new THREE.Group(), [c, g] = mk(512, 256); g.fillStyle = '#e8a21c'; g.fillRect(0, 0, 512, 256); g.fillStyle = '#1b1712'; g.fillRect(0, 176, 512, 80); g.fillStyle = '#c23a22'; g.fillRect(0, 160, 512, 16); g.fillStyle = '#1b1712'; g.font = F.sans(88); g.fillText('GRAD 400', 24, 118); g.fillStyle = '#fff2d8'; g.font = F.sans(44); g.fillText(`CLASS OF ${year} · 36 EXP`, 24, 232);
+  const G = new THREE.Group(), [c, g] = mk(512, 256); g.fillStyle = '#e8a21c'; g.fillRect(0, 0, 512, 256); g.fillStyle = '#1b1712'; g.fillRect(0, 176, 512, 80); g.fillStyle = '#c23a22'; g.fillRect(0, 160, 512, 16); g.fillStyle = '#1b1712'; g.font = F.sans(88); g.fillText('YEAR 365', 24, 118); g.fillStyle = '#fff2d8'; g.font = F.sans(44); g.fillText(`12 MONTHS · ${year}`, 24, 232);
   const add = (ge, m, y) => { const o = new THREE.Mesh(ge, m); o.position.y = y; o.castShadow = o.receiveShadow = true; G.add(o); }, bk = new THREE.MeshStandardMaterial({ color: '#111', roughness: .4, metalness: .5 });
   add(new THREE.CylinderGeometry(1.25, 1.25, 3.9, 48, 1, true), new THREE.MeshPhysicalMaterial({ map: tex(c), roughness: .3, metalness: .35, clearcoat: .6 }), 1.95); for (const y of [0, 3.9]) add(new THREE.CylinderGeometry(1.32, 1.32, .22, 48), bk, y); add(new THREE.CylinderGeometry(.5, .5, .8, 24), bk, 4.25); return G;
-}
-export function petals(n, seed, colors = ['#ffc9d3', '#ffdfe4', '#ffb3c2']) {
-  const s = new THREE.Shape(); s.moveTo(0, -.5); s.bezierCurveTo(.5, -.3, .5, .35, .12, .5); s.lineTo(0, .4); s.lineTo(-.12, .5); s.bezierCurveTo(-.5, .35, -.5, -.3, 0, -.5); const g = new THREE.ShapeGeometry(s, 6), P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setZ(i, P.getX(i) ** 2 * .8 + P.getY(i) ** 2 * .4); g.computeVertexNormals();
-  const m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ roughness: .65, side: 2 }), n), r = rng(seed), c = new THREE.Color(); for (let i = 0; i < n; i++) m.setColorAt(i, c.set(colors[r() * colors.length | 0])); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; return m;
 }
 // 금박 조각: 돌 때마다 번쩍인다
 export function foil(n, seed) {

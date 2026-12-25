@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>졸업 필름{{| 세로}}</title>
-<meta name="description" content="사진을 넣으면 {{1분짜리|55초짜리 세로}} 졸업 영상이 됩니다. {{MP4와 PPT로|MP4로}} 저장할 수 있고, 사진은 이 기기 밖으로 나가지 않아요.">
-<meta property="og:title" content="졸업 필름{{| 세로}}">
-<meta property="og:description" content="사진을 넣으면 {{1분짜리|55초짜리 세로}} 졸업 영상이 됩니다. {{MP4와 PPT로|MP4로}} 저장할 수 있고, 사진은 이 기기 밖으로 나가지 않아요.">
-<!-- 사용한 라이브러리의 라이선스: https://arthong1.github.io/graduation-film/licenses.txt -->
+<title>연말 필름{{| 세로}}</title>
+<meta name="description" content="사진을 넣으면 한 해를 돌아보는 {{1분짜리|55초짜리 세로}} 영상이 됩니다. {{MP4와 PPT로|MP4로}} 저장할 수 있고, 사진은 이 기기 밖으로 나가지 않아요.">
+<meta property="og:title" content="연말 필름{{| 세로}}">
+<meta property="og:description" content="사진을 넣으면 한 해를 돌아보는 {{1분짜리|55초짜리 세로}} 영상이 됩니다. {{MP4와 PPT로|MP4로}} 저장할 수 있고, 사진은 이 기기 밖으로 나가지 않아요.">
+<!-- 사용한 라이브러리의 라이선스: https://arthong1.github.io/year-end-film/licenses.txt -->
 <link rel="icon" href="data:,">
 
 <style>
@@ -185,7 +185,7 @@ dialog .row { justify-content: flex-end; }
 <body>
 <main class="app">
   <header>
-    <h1><canvas id="logo" role="img" aria-label="졸업 필름"></canvas></h1>
+    <h1><canvas id="logo" role="img" aria-label="연말 필름"></canvas></h1>
     <button class="btn" id="add" type="button">사진 한꺼번에 넣기</button>
     <button class="btn" id="folder" type="button">사진 폴더 넣기</button>
     <button class="btn" id="song" type="button">내 음악 넣기</button>
@@ -202,8 +202,8 @@ dialog .row { justify-content: flex-end; }
       <canvas id="view" width="{{1280|720}}" height="{{720|1280}}"></canvas>
       <svg id="spots" viewBox="0 0 {{1600 900|900 1600}}"></svg>
       <div id="intro">
-        <canvas id="sign" width="1520" height="520" role="img" aria-label="졸업 필름"></canvas>
-        <p id="lead">사진을 넣으면 {{1분짜리|55초짜리 세로}} 졸업 영상이 됩니다. {{MP4와 PPT로|MP4로}} 저장할 수 있고, 사진은 이 기기 밖으로 나가지 않아요.</p>
+        <canvas id="sign" width="1520" height="520" role="img" aria-label="연말 필름"></canvas>
+        <p id="lead">사진을 넣으면 한 해를 돌아보는 {{1분짜리|55초짜리 세로}} 영상이 됩니다. {{MP4와 PPT로|MP4로}} 저장할 수 있고, 사진은 이 기기 밖으로 나가지 않아요.</p>
         <ul id="kept" aria-label="보관한 작업" hidden></ul>
         <div class="row"><button class="btn main" id="make" type="button">내 사진으로 만들기</button><button class="btn" id="watch" type="button">예시 영상 보기</button><a class="btn" id="other" href="../">가로·세로 다시 고르기</a></div>
       </div>
@@ -214,7 +214,7 @@ dialog .row { justify-content: flex-end; }
       <div id="blockGl">
         <p>브라우저의 그래픽 기능이 꺼져 있거나 막혀 있어요. 크롬에서는 이렇게 켤 수 있어요.</p>
         <ol><li>크롬 오른쪽 위 점 세 개를 눌러 설정을 열고, 시스템을 눌러 주세요.</li><li>‘가능한 경우 그래픽 가속 사용’을 켜고 크롬을 다시 시작해 주세요.</li><li>이미 켜져 있으면 크롬 창을 모두 닫았다가 다시 열어 주세요.</li></ol>
-        <p>학교 컴퓨터라서 설정을 바꿀 수 없으면 전산 담당자에게 WebGL을 켜 달라고 하거나 다른 컴퓨터에서 열어 주세요.</p>
+        <p>회사나 학교 컴퓨터라서 설정을 바꿀 수 없으면 전산 담당자에게 WebGL을 켜 달라고 하거나 다른 컴퓨터에서 열어 주세요.</p>
       </div>
       <p id="blockEtc">다시 시도해 주세요. 계속 안 되면 최신 크롬에서 열어 주세요.</p>
       <p id="blockKept" hidden>보관한 작업은 남아 있어요. 화면이 켜지면 이어서 할 수 있어요.</p>
@@ -258,7 +258,7 @@ dialog .row { justify-content: flex-end; }
   <dl>
     <div><dt>보관하는 것</dt><dd>넣은 사진, 쓴 글, 음악과 배치</dd></div>
     <div><dt>보관하는 곳</dt><dd>이 컴퓨터의 이 브라우저. 인터넷으로 보내지 않아요.</dd></div>
-    <div><dt>기간</dt><dd><span id="askUntil"></span>까지 7일. 그 뒤에는 열 수 없고, 졸업 필름을 다시 열 때 지워져요.</dd></div>
+    <div><dt>기간</dt><dd><span id="askUntil"></span>까지 7일. 그 뒤에는 열 수 없고, 연말 필름을 다시 열 때 지워져요.</dd></div>
     <div><dt>주의</dt><dd>이 브라우저를 함께 쓰는 사람도 보관한 사진을 볼 수 있어요. 공용 컴퓨터에서는 켜지 마세요.</dd></div>
   </dl>
   <div class="row"><button class="btn" id="askNo" type="button">켜지 않기</button><button class="btn main" id="askYes" type="button">동의하고 켜기</button></div>

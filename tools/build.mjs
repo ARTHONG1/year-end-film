@@ -12,9 +12,9 @@ async function make(page, entry, tall, deck, outs) {
   for (const f of outs) writeFileSync(f, html); Object.keys(metafile.inputs).forEach(f => inputs.add(f)); console.log(outs.join(' = '), (Buffer.byteLength(html) / 1e6).toFixed(2) + 'MB · 전송', (gzipSync(html).length / 1e6).toFixed(2) + 'MB');
 }
 for (const d of ['wide', 'tall']) mkdirSync(d, { recursive: true });
-// 주소로 여는 것은 index.html 셋, 내려받아 여는 것은 졸업필름*.html 둘
+// 주소로 여는 것은 index.html 셋, 내려받아 여는 것은 연말필름*.html 둘
 await make('src/choose.html', 'src/choose.js', false, '', ['index.html']);
-await make('src/index.html', 'src/app.js', false, DECK, ['wide/index.html', '졸업필름.html']);
-await make('src/index.html', 'src/app.js', true, DECK, ['tall/index.html', '졸업필름_세로.html']);
+await make('src/index.html', 'src/app.js', false, DECK, ['wide/index.html', '연말필름.html']);
+await make('src/index.html', 'src/app.js', true, DECK, ['tall/index.html', '연말필름_세로.html']);
 const used = [...new Set([...inputs].map(f => f.match(/^node_modules\/((?:@[^/]+\/)?[^/]+)/)?.[1]).filter(Boolean))].sort();
 writeFileSync('licenses.txt', used.map(n => { const d = `node_modules/${n}/`, p = JSON.parse(readFileSync(d + 'package.json', 'utf8')), f = readdirSync(d).find(x => /^licen[sc]e/i.test(x)); return `${n} ${p.version} (${p.license})\nhttps://www.npmjs.com/package/${n}/v/${p.version}\n\n${f ? readFileSync(d + f, 'utf8').trim() : '라이선스 전문은 위 주소 참고'}\n`; }).join('\n' + '='.repeat(72) + '\n\n')); console.log('라이선스', used.join(', '));

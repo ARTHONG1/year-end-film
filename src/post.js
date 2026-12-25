@@ -63,7 +63,7 @@ void main(){
   vec2 uv = (vUv-.5)*.985+.5 + weave; vec2 c = uv-.5; float r2 = dot(c,c);
   vec2 o = c*ca*(.0012+r2*.006);
   vec3 col = vec3(texture2D(tCol, uv+o).r, texture2D(tCol, uv).g, texture2D(tCol, uv-o).b);
-  float veil = 1.; if(textOn > .5){ vec4 tx = texture2D(tText, uv); col = mix(col, tx.rgb*1.15, tx.a); veil = 1.-.88*tx.a; }
+  float veil = 1., clean = 1.; if(textOn > .5){ vec4 tx = texture2D(tText, uv); col = mix(col, tx.rgb*1.15, tx.a); veil = 1.-.88*tx.a; clean = 1.-.85*smoothstep(.9, .94, tx.a); /* 글자와 그 뒤의 띠에는 빛샘을 덮지 않는다 */ }
   vec3 b = texture2D(tBloom, uv).rgb, h = texture2D(tHal, uv).rgb;
   col += (b*bloom + vec3(1.,.27,.07)*dot(h, vec3(.5,.35,.15))*hal)*veil;
   if(rays > .001) col += texture2D(tRay, uv).rgb*rays*veil;
@@ -73,7 +73,7 @@ void main(){
   col *= exposure*tint;
   vec2 q = ${TALL ? 'vec2(vUv.x, vUv.y*1.78)' : 'vec2(vUv.x*1.78, vUv.y)'};
   if(leak > .001){ float n = fbm(q*1.3+vec2(time*.35+leakSeed*9., leakSeed*5.-time*.2)), e = smoothstep(.75, 0., abs(vUv.x-(leakSeed<.5?-.05:1.05))*1.45+.35*n-.1);
-    float n2 = fbm(q*.9-vec2(time*.25, leakSeed*3.)); col += leak*(vec3(1.5,.42,.08)*e*e*1.5 + vec3(1.2,.75,.3)*pow(e,5.)*2. + vec3(.9,.12,.12)*smoothstep(.55,.9,n2)*.5); }
+    float n2 = fbm(q*.9-vec2(time*.25, leakSeed*3.)); col += leak*clean*(vec3(1.5,.42,.08)*e*e*1.5 + vec3(1.2,.75,.3)*pow(e,5.)*2. + vec3(.9,.12,.12)*smoothstep(.55,.9,n2)*.5); }
   if(burn > .001){ float n = fbm(q*2.6+leakSeed*20.) + .35*(1.-vUv.y); float k = smoothstep(1.25-burn*1.6, 1.05-burn*1.6+.0, 1.-n); k = clamp(k,0.,1.); float ed = smoothstep(1.55-burn*1.6, .85-burn*1.6, 1.-n);
     col = mix(col, col+vec3(3.,.7,.08), ed*burn); col = mix(col, vec3(5.,3.6,2.1), k*smoothstep(.1,.6,burn)); }
   col += flash*vec3(4.,3.7,3.2);

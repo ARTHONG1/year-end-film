@@ -8,7 +8,7 @@ const rest = () => new Promise(r => setTimeout(r, 30));
 
 // 간판 글씨
 {
-  const g = inked($('sign').getContext('2d')), z = 1480 / script(g, '졸업 필름', 100).width * 100, word = script(g, '졸업 필름', z); $('sign').height = Math.ceil(z * 1.16); g.fillStyle = '#fff3dc';
+  const g = inked($('sign').getContext('2d')), z = 1480 / script(g, '연말 필름', 100).width * 100, word = script(g, '연말 필름', z); $('sign').height = Math.ceil(z * 1.16); g.fillStyle = '#fff3dc';
   let at = 0; const ink = () => { const to = calm ? 1.001 : at + .016; word.draw(g, 20, z * .9, at * word.total, Math.min(1.001, to) * word.total); at = to; if (at < 1) requestAnimationFrame(ink); }; ink();
 }
 

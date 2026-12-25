@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>졸업 필름</title>
-<meta name="description" content="사진을 넣으면 필름 카메라 느낌의 졸업 영상이 됩니다. 가로와 세로 가운데 골라 만들 수 있고, 사진은 이 기기 밖으로 나가지 않아요.">
-<meta property="og:title" content="졸업 필름">
-<meta property="og:description" content="사진을 넣으면 필름 카메라 느낌의 졸업 영상이 됩니다. 가로와 세로 가운데 골라 만들 수 있고, 사진은 이 기기 밖으로 나가지 않아요.">
-<!-- 사용한 라이브러리의 라이선스: https://arthong1.github.io/graduation-film/licenses.txt -->
+<title>연말 필름</title>
+<meta name="description" content="사진을 넣으면 필름 카메라 느낌의 한 해를 돌아보는 영상이 됩니다. 가로와 세로 가운데 골라 만들 수 있고, 사진은 이 기기 밖으로 나가지 않아요.">
+<meta property="og:title" content="연말 필름">
+<meta property="og:description" content="사진을 넣으면 필름 카메라 느낌의 한 해를 돌아보는 영상이 됩니다. 가로와 세로 가운데 골라 만들 수 있고, 사진은 이 기기 밖으로 나가지 않아요.">
+<!-- 사용한 라이브러리의 라이선스: https://arthong1.github.io/year-end-film/licenses.txt -->
 <link rel="icon" href="data:,">
 <style>
 :root { --bg: #15100c; --ink: #f6ead6; --dim: #c2ae95; --amber: #f3a63b; --pad: clamp(20px, 5vw, 80px); --gap: clamp(28px, 5vw, 76px); color-scheme: dark; }
@@ -48,11 +48,11 @@ nav p { color: var(--dim); }
 <body>
 <main>
   <header>
-    <h1><canvas id="sign" width="1520" height="520" role="img" aria-label="졸업 필름"></canvas></h1>
-    <p>사진을 넣으면 졸업 영상이 됩니다. 어디에서 볼 영상인지 골라 주세요. 사진은 이 기기 밖으로 나가지 않아요.</p>
+    <h1><canvas id="sign" width="1520" height="520" role="img" aria-label="연말 필름"></canvas></h1>
+    <p>사진을 넣으면 한 해를 돌아보는 영상이 됩니다. 어디에서 볼 영상인지 골라 주세요. 사진은 이 기기 밖으로 나가지 않아요.</p>
   </header>
   <nav aria-label="영상 모양 고르기">
-    <a id="wide" href="wide/"><canvas id="wideFilm" aria-hidden="true"></canvas><div><h2>가로 영상 만들기</h2><p>교실 화면이나 컴퓨터에서 볼 때. 1분 7초</p></div></a>
+    <a id="wide" href="wide/"><canvas id="wideFilm" aria-hidden="true"></canvas><div><h2>가로 영상 만들기</h2><p>TV나 컴퓨터에서 볼 때. 1분 7초</p></div></a>
     <a id="tall" href="tall/"><canvas id="tallFilm" aria-hidden="true"></canvas><div><h2>세로 영상 만들기</h2><p>쇼츠나 휴대폰에서 볼 때. 55초</p></div></a>
   </nav>
 </main>

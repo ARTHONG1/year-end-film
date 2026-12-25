@@ -47,8 +47,8 @@ export class Film {
     if (c === 'leak') { const k = d < 0 ? sm(-.8, 0, d) : 1 - sm(0, 1.1, d); fx.leak += k * 2.1; fx.flash += k ** 4 * .45; }
     if (c === 'dip') fx.fade *= d < 0 ? 1 - sm(-.3, -.02, d) : sm(.02, .7, d);
   }
-  frame(s, t, T, { w = TW, h = TH, sub = 1, taps = 40, plate = false, peek } = {}, tune) {
-    const o = this.scenes[s.id]; if (!o) return; if (this.canvas.width !== w || this.canvas.height !== h) this.r.setSize(w, h, false); this.post.setSize(w, h, taps, sub); let fx0; this.post.begin();
+  frame(s, t, T, { w = TW, h = TH, sub = 1, taps = 40, plate = false, quiet = false, peek } = {}, tune) {
+    const o = this.scenes[s.id]; if (!o) return; o.quiet = quiet; if (this.canvas.width !== w || this.canvas.height !== h) this.r.setSize(w, h, false); this.post.setSize(w, h, taps, sub); let fx0; this.post.begin();
     const hide = plate ? [...(o.hide ?? []), ...(o.prints ?? [])] : [], drawn = !plate && !!o.text && t >= (o.textFrom ?? 0);
     for (let i = 0; i < sub; i++) { const dt = i / sub * .5 / FPS, fx = { ...DEFAULT_FX, ...o.update(Math.min(t + dt, s.len - 1e-4), T + dt, plate), frame: Math.floor(T * FPS + 1e-3), time: T }; hide.forEach(m => { m.visible = false; }); if (peek) { o.cam.translateX(peek[0] * 1.5); o.cam.translateY(-peek[1] * .8); o.cam.rotateY(peek[0] * .032); o.cam.rotateX(peek[1] * .017); } o.cam.updateMatrixWorld(); if (!fx0) { fx0 = fx; if (fx.sun) { const p = new THREE.Vector3(...fx.sun).project(o.cam); fx.sunAt = p.z < 1 && Math.abs(p.x) < 1.3 && Math.abs(p.y) < 1.3 ? [(p.x + 1) / 2, (p.y + 1) / 2] : null; } } this.r.shadowMap.needsUpdate = i === 0; this.post.add(o.scene, o.cam, fx, i, sub); }
     hide.forEach(m => { m.visible = true; }); tune?.(fx0); const g = this.tg;
@@ -58,8 +58,8 @@ export class Film {
   }
   // 첫 화면 뒤에서 소리 없이 이어지는 장면들
   hero(T, opt) {
-    const all = TALL ? [['camera', .3, 3.9], ['line', .3, 4.6], ['strip', .7, 4.8], ['finale', .3, 4.3]] : [['camera', .5, 5.4], ['line', .3, 4.6], ['strip', 1, 5.4], ['finale', .4, 4.3]], on = all.filter(x => !this.off.has(x[0])), a = on.length ? on : all; let u = T % a.reduce((n, x) => n + x[2] - x[1], 0), i = 0; while (u >= a[i][2] - a[i][1]) { u -= a[i][2] - a[i][1]; i++; }
-    const [id, from, to] = a[i], s = SCENES.find(x => x.id === id), D = to - from; this.frame(s, from + u, T, opt, fx => { fx.fade = (T < 1 ? sm(0, .7, u) : lerp(.3, 1, sm(0, .6, u))) * lerp(1, .3, sm(D - .45, D, u)); fx.leak += (1 - sm(0, 1.4, u)) * .7; });
+    const all = TALL ? [['camera', .3, 3.9], ['line', .3, 4.6], ['strip', .7, 4.8], ['finale', 1.7, 5.4]] : [['camera', .5, 5.4], ['line', .3, 4.6], ['strip', 1, 5.4], ['finale', 1.7, 4.4]], on = all.filter(x => !this.off.has(x[0])), a = on.length ? on : all; let u = T % a.reduce((n, x) => n + x[2] - x[1], 0), i = 0; while (u >= a[i][2] - a[i][1]) { u -= a[i][2] - a[i][1]; i++; }
+    const [id, from, to] = a[i], s = SCENES.find(x => x.id === id), D = to - from; this.frame(s, from + u, T, { ...opt, quiet: true }, fx => { fx.fade = (T < 1 ? sm(0, .7, u) : lerp(.3, 1, sm(0, .6, u))) * lerp(1, .3, sm(D - .45, D, u)); fx.leak += (1 - sm(0, 1.4, u)) * .7; });
   }
   // 영상의 T초
   render(T, opt) {
