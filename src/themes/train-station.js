@@ -1,41 +1,55 @@
 // 밤기차의 시작: 눈 내리는 승강장의 승차권, 넘어가는 출발 안내판
 import { look, mixV } from '../scenes.js';
 import { lin, inOut, outCubic, BEAT, F, fitFont, spaced } from '../util.js';
-import { THREE, W, H, sm, rng, pic, spot, board, sheet, fitBox, pick2, many } from './kit.js';
-import { K, CX, unit, at, open, fx, spotLight, sun, framed, engine, farTrain, stage, area, lerp } from './train-view.js';
+import { THREE, W, H, sm, rng, pic, spot, board, sheet, fitBox, pick2 } from './kit.js';
+import { K, CX, unit, at, open, fx, spotLight, sun, framed, farTrain, stage, area, lerp } from './train-view.js';
+
+import { engine } from './train-engine.js';
+import { platform } from './train-platform.js';
 
 // 1. 눈 내리는 승강장. 승차권 너머로 밤기차가 들어온다
 export function camera(ctx) {
-  const { scene, cam } = open(ctx, '#050d1a', .34), p = ctx.pick(0), D = pick2(32, 40), pos = [0, 0, 0], aim = pick2([0, 0, -60], [0, -15, -60]), S = stage(scene, pos, aim), HOLD = pick2(4.9, 2.6);
-  const view = K.outside(480, 250, { hz: -.06, moon: pick2([-.3, .26], [-.13, .17]), spill: 0 }); view.position.set(0, 14, -330); scene.add(view);
-  // 선로와 승강장
-  const R = new THREE.Group(); R.position.set(...pick2([25, -14, -64], [5, -16, -92])); R.rotation.y = pick2(-.27, -.12); scene.add(R);
-  K.solid(new THREE.PlaneGeometry(700, 460).rotateX(-Math.PI / 2).translate(0, -.8, -60), K.snowMat(), R).castShadow = false;
-  K.solid(K.fuse([-4.4, 4.4].map(x => K.box(.7, .7, 320, x, -.35, -60, .1))), K.iron(), R); R.add(many(K.box(14, .5, 2, 0, -.7, 0, .1), K.wood('#6a5248'), 50, (o, i) => { o.position.z = 60 - i * 6; }));
-  K.solid(K.fuse([K.box(70, 4, 320, -46.5, 1.2, -60, .3)]), K.enamel('#1c2c3a'), R); K.solid(K.fuse([K.box(68, .8, 320, -46.5, 3.5, -60, .38)]), K.snowMat(), R);
-  const posts = [...Array(6)].map((_, i) => [i % 2 ? 17 : -15, i % 2 ? -.8 : 3.6, 6 - i * 26]); K.solid(K.fuse(posts.flatMap(([x, y, z]) => [K.tube(.32, .5, 21, x, y + 10.5, z), K.tube(1.1, 1.3, .8, x, y + .4, z), K.tube(.2, 1.7, 1.3, x, y + 24, z), K.tube(1.2, .8, .3, x, y + 20.9, z)])), K.iron(), R);
-  R.add(new THREE.Mesh(K.fuse(posts.map(([x, y, z]) => K.tube(1.15, .85, 2.3, x, y + 22.2, z))), K.glow('#ffc37a', 4.5)), K.halos(posts.map(([x, y, z]) => [x, y + 22.2, z, 9, '#ff9d48', .55])), K.pools(posts.map(([x, y, z]) => [x, y + .45, z, 26, 26, '#ff9a42', .42])));
-  // 기관차와 불 켜진 객차
-  const E = engine(), side = Math.PI / 2, cars = [0, 1, 2].map(i => -66 - i * 47); R.add(E); K.solid(K.fuse(cars.flatMap(z => [K.box(15, 14, 45, 0, 11.4, z, 1.2), K.box(16, 1.4, 45.6, 0, 19, z, .6)])), K.enamel('#114a5c'), E);
-  E.add(many(new THREE.PlaneGeometry(4.6, 5).rotateY(-side), K.glow('#ffffff', 1), 24, (o, i, c) => { o.position.set(-7.56, 13, cars[i / 8 | 0] - 18.4 + (i % 8) * 5.25); c.set('#ffb35c').multiplyScalar(2.2); return true; }));
-  const beam = K.halos([[...E.userData.lamp.slice(0, 2), 4, 30, '#ffe0a8', 1.5], ...E.userData.low.map(([x, y]) => [x, y, 4, 9, '#ffc070', .9])]), ray = K.pools([[0, .1, 34, 20, 84, '#ffd9a0', .8]]); E.add(beam, ray);
-  const puff = K.steam(26, 3, { spread: [1, 1, 1], vel: [-1.5, 11, -7], life: 2.6, size: [3, 17], k: .34 }), hiss = K.steam(30, 9, { spread: [15, 1, 6], vel: [0, 2.6, 6], life: 2.4, size: [3, 12], color: '#d6e2ee', k: .26 }); puff.position.set(0, 21, -6); hiss.position.set(0, 3, 2); E.add(puff, hiss);
+  const { scene, cam } = open(ctx, '#050d1a', .39), p = ctx.pick(0), D = pick2(32, 40), pos = [0, 0, 0], aim = pick2([0, 0, -60], [0, -15, -60]), S = stage(scene, pos, aim), HOLD = pick2(4.9, 2.6);
+  const R = new THREE.Group(); R.position.set(...pick2([22,-14,-62],[3,-18,-79])); R.rotation.y = pick2(.29,.25); scene.add(R);
+  const E = engine(); R.add(E);
+  const mist = platform(scene,R,E);
+  const puff = K.steam(34,3,{spread:[1.3,1,1.4],vel:[-2.5,7,-9],life:3.1,size:[3.6,21],color:'#9dacbd',k:.32});
+  puff.position.set(0,20.45,-4.9); E.add(puff);
+  const jets = [-1,1].map(s=>{
+    const jet = K.steam(18,9+s,{spread:[1.4,1,2],vel:[s*2.1,1.8,3.6],life:2.7,size:[1.2,10],color:s<0?'#ffddb2':'#bbd6f5',k:.23});
+    jet.position.set(5.65*s,2.35,-1.8); E.add(jet); return jet;
+  });
+  const world = (x,y,z) => R.localToWorld(new THREE.Vector3(x,y,z)).toArray();
+  const depth = obj => obj.getWorldPosition(new THREE.Vector3()).sub(cam.position).dot(cam.getWorldDirection(new THREE.Vector3()));
   // 승차권
-  const [pw, ph] = fitBox(p, 11.5, pick2(9.6, 8.6)), Q = K.ticket(p, ctx.data, pw, ph, TALL), G = new THREE.Group(), paper = board(Q.w, Q.h, Q.cv, { alpha: true, rough: .8 }), m = pic(p, pw, ph, { shine: true }), home = at(pick2(700, 540), pick2(560, 1190), -D); m.position.set(Q.px, Q.py, .06); G.add(paper, m); G.position.set(...home); S.add(G);
-  spotLight(scene, { from: S.userData.to(-20, 22, 6), to: S.userData.to(...home), color: '#ffdcb0', k: 4.2, angle: .5, near: 12, far: 90 }); sun(scene, '#7fb0e6', 1.5, [-30, 50, -40]); sun(scene, '#5f8fc4', .5, [10, 20, 40]);
-  const snow = K.flurry(1100, [130, 80, 130], 11, { size: .2, wind: [-9, -7, 3], len: .02, k: .8 }); snow.position.z = -72; scene.add(snow);
+  const [pw, ph] = fitBox(p, 11.5, pick2(9.6, 8.6)), Q = K.ticket(p, ctx.data, pw, ph, TALL), G = new THREE.Group(), paper = board(Q.w, Q.h, Q.cv, { alpha: true, rough: .8 }), m = pic(p, pw, ph, { shine: true }), home = at(pick2(700, 540), pick2(560, 1320), -D); m.position.set(Q.px, Q.py, .06); G.add(paper, m); G.position.set(...home); S.add(G);
+  const paperLight = spotLight(scene, { from: S.userData.to(-20, 22, 6), to: S.userData.to(...home), color: '#ffdcb0', k: 4.2, angle: .5, near: 12, far: 90 });
+  paperLight.distance=68;
+  const fill = sun(scene,'#a0cafa',.82,[-7,10,33]);
+  const snow=K.flurry(2350,[150,69,158],11,{size:.144,wind:[-3.4,-5.3,1.2],len:.013,k:.58});snow.position.z=-36;R.add(snow);
   const near = [home[0] + Q.date.x * .75, home[1] + Q.date.y * .8, -D + pick2(12, 15)];
   return {
     scene, cam, prints: [m], spots: [spot(m, 0), { m: paper, key: 'date', ...Q.date }], update(t, T) {
-      const k = inOut(lin(.1, pick2(3.3, 1.9), t)), come = outCubic(lin(0, HOLD, t)), after = Math.max(0, t - HOLD), gust = sm(HOLD, HOLD + 2, t); E.position.z = lerp(-150, 0, come) + after * after * pick2(3.4, 4);
-      beam.userData.set(() => this.showcase ? .17 + .05 * come : .55 + .45 * come + gust * .9); view.userData.U.s.value = 0; snow.userData.tick(T); puff.userData.tick(T); hiss.userData.tick(T, .1 + .2 * come); G.rotation.set(Math.sin(T * 1.1) * .012 - gust * .1, Math.sin(T * .8) * .035 + gust * .22, Math.sin(T * .7) * .008 + pick2(-.012, 0) + gust * .07); G.position.set(home[0], home[1] + Math.sin(T * .9) * .08, home[2]);
-      // 선택 화면은 승차권 앞이 아니라 눈 오는 승강장에 카메라를 둔다.
+      const k = inOut(lin(.1, pick2(3.3, 1.9), t)), come = outCubic(lin(0, HOLD, t)), after = Math.max(0, t - HOLD), gust = sm(HOLD, HOLD + 2, t);
+      E.position.z = this.showcase ? -3.4*Math.exp(-.39*T) : lerp(-150,0,come)+after*after*pick2(3.4,4);
+      E.userData.roll(E.position.z); snow.userData.tick(T); mist.userData.tick(T); puff.userData.tick(T);
+      jets.forEach((j,i)=>j.userData.tick(T,.12+.11*(.5+.5*Math.sin(2.4*T+i))));
+      G.visible = paperLight.visible = !this.showcase;
+      fill.intensity = this.showcase ? .82 : .82+gust*1.47;
       if (this.showcase) {
-        G.visible = false;
-        look(cam,[6, -2, -14],[19, -3, -72],T,.45,-.012);
-        return fx({ bloom: .1, exposure: .72, hal: .05 });
+        const a=Math.sin(T*.19);
+        look(cam,world(-29-3*a,8.8+.76*a,30-2*a),world(-2,10,-12+a),T,.32,-.009);
+        return fx({ap:.34,focus:depth(E)+3.6,ao:.8,bloom:.093,hal:.08,exposure:.87,sat:1.06});
       }
-      look(cam, mixV(S.userData.to(...near), pos, k), mixV(S.userData.to(near[0], near[1], -D), aim, k), T, .7, lerp(-.05, 0, k)); return fx({ bloom: .24, exposure: 1 + gust * .25 });
+      G.rotation.set(Math.sin(T * 1.1) * .012 - gust * .1, Math.sin(T * .8) * .035 + gust * .22, Math.sin(T * .7) * .008 + pick2(-.012, 0) + gust * .07);
+      // 편집·발표 대표 프레임까지는 표를 고정하고 그 다음에만 선로로 다가간다.
+      const push = sm(HOLD+.32,HOLD+2.06,t), lower = sm(HOLD+.31,HOLD+1.38,t);
+      G.position.set(home[0],home[1]+Math.sin(T*.9)*.08-32*lower,home[2]);
+      const eye = world(pick2(-26,-21),7.8,pick2(32,45)+E.position.z*.8);
+      const target = world(-.4,10,E.position.z-pick2(7,1.3));
+      look(cam,mixV(S.userData.to(...near),mixV(pos,eye,push),k),mixV(S.userData.to(near[0],near[1],-D),mixV(aim,target,push),k),T,.7,lerp(-.05,0,k));
+      const rack=sm(HOLD+.1,HOLD+1.04,t);
+      return fx({ap:lerp(.84,.15,k)+push*.24,focus:lerp(depth(G),depth(E),rack),ao:.7,bloom:.1,hal:.07,exposure:.96-.05*push});
     },
   };
 }

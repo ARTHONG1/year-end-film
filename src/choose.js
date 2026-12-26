@@ -8,7 +8,7 @@ import { SCENES } from './util.js';
 const $ = id => document.getElementById(id), canvas = $('preview'), motion = $('motion'), root = document.documentElement;
 const scene = SCENES.find(s => s.id === 'camera'), reduce = matchMedia('(prefers-reduced-motion: reduce)');
 // 각 도입부에서 피사체에 초점이 맞는 구간. 실제 영화의 장면 하나만 올린다.
-const windows = { film:[5.12,.33], chalk:[5.1,.55], popup:[4.76,.67], train:[4.72,1.2], space:[4.65,.85] };
+const windows = { film:[5.12,.33], chalk:[5.1,.55], popup:[4.76,.67], train:[4.72,0], space:[4.65,.85] };
 let film, active, wanted, raf, paused = reduce.matches, last = 0, age = 0, slow = 0, low = false, lost = false, restore = false;
 const mark = cards($('themes'), id => { history.replaceState(null, '', '#' + id); show(id); });
 function show(id) {
@@ -48,7 +48,7 @@ function frame(now) {
     last = now; age += Math.min(delta,100)*.001;
     const [mid, span] = windows[active], t = mid + span * Math.sin(age * .43);
     const w = 16 * Math.ceil(Math.min(paused ? 1920 : low ? 800 : 1440, Math.max(720,canvas.clientWidth * devicePixelRatio))/16);
-    film.frame(scene,t,t,{ w,h:w*9/16,sub:paused ? 4 : 1,taps:paused ? 36 : low ? 14 : 24,quiet:true,peek:[.38*Math.sin(age*.33),.15*Math.cos(age*.37)] });
+    film.frame(scene,t,active==='train' ? age : t,{ w,h:w*9/16,sub:paused ? 4 : 1,taps:paused ? 36 : low ? 14 : 24,quiet:true,peek:[.38*Math.sin(age*.33),.15*Math.cos(age*.37)] });
     if (lost) return;
     canvas.classList.add('on'); $('status').hidden = true; root.dataset.preview = active; motion.hidden = false;
     if (!paused) raf = requestAnimationFrame(frame);

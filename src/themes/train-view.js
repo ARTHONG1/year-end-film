@@ -1,6 +1,6 @@
 // 밤기차 장면들이 함께 쓰는 것: 화면 자리 계산, 글 쌓기, 사진 틀, 기관차와 객차
 import { base } from '../scenes.js';
-import { TAU, outCubic, spaced, spacedL, fitFont } from '../util.js';
+import { outCubic, spaced, spacedL, fitFont } from '../util.js';
 import { THREE, lerp, sm, F, pic, pick2, many, clamp, board, sheet } from './kit.js';
 import * as K from './train-kit.js';
 
@@ -44,16 +44,15 @@ export const veil = (g, x, y, rx, ry, a) => { g.save(); g.translate(x, y); g.sca
 export function framed(p, w, h, { b = .5, depth = .5, k = 1, mat } = {}) { const G = new THREE.Group(), m = pic(p, w, h, { shine: true, k }), r = new THREE.Mesh(K.rim(w - .1, h - .1, b, depth, 0, 0, -.1, .25), mat ?? K.brass()); r.castShadow = true; G.add(m, r); G.userData = { m, w, h, lum: v => m.material.color.setScalar(v * k) }; return G; }
 
 // ---------- 기관차와 객차 ----------
-/** 정면을 보고 다가오는 증기기관차. 레일 윗면이 y=0, 앞면이 z=0 */
-export function engine() {
-  const G = new THREE.Group(), side = Math.PI / 2, s2 = [-1, 1];
-  K.solid(K.fuse([K.tube(6, 6, 34, 0, 11, -18, [side, 0, 0], 36), K.tube(1.7, 1.3, 5, 0, 18.4, -6, 0, 24), K.tube(2.1, 1.8, .9, 0, 21, -6, 0, 24), K.box(15, 14, 9, 0, 12, -37, .8), K.box(17, 1.2, 10, 0, 19.6, -37, .5), ...s2.map(s => K.box(1.2, 1.2, 40, s * 6.4, 5.4, -20, .3)), ...s2.flatMap(s => [-8, -18, -28].map(z => K.tube(3.4, 3.4, 1.4, s * 5.2, 3.4, z, [0, 0, side], 24)))]), K.enamel('#0b1c28'), G);
-  K.solid(K.fuse([K.box(16, 3, 1.6, 0, 4.4, .4, .3), ...[-3, -1.5, 0, 1.5, 3].map(x => K.box(.7, 3.4, .7, x * 1.3, 1.6, 1.2, .2, [.35, 0, 0]))]), K.enamel('#8d1f1b'), G);
-  K.solid(K.fuse([new THREE.TorusGeometry(6, .35, 10, 40).translate(0, 11, -.8), new THREE.TorusGeometry(3.2, .2, 8, 32).translate(0, 11, -.7), K.box(.6, 5, .4, 0, 11, -.6, .15), new THREE.TorusGeometry(1.7, .35, 10, 28).translate(0, 16.4, 1), ...s2.flatMap(s => [K.tube(1.2, 1.2, .5, s * 5.4, 4.6, 2.4, [side, 0, 0]), K.tube(.45, .45, 1.6, s * 5.4, 4.6, 1.4, [side, 0, 0]), new THREE.TorusGeometry(.85, .2, 8, 20).translate(s * 5.6, 7.4, 1.1)])]), K.brass(), G);
-  const L = new THREE.Mesh(K.fuse([K.tube(1.6, 1.6, .3, 0, 16.4, 1, [side, 0, 0], 28), ...s2.map(s => K.tube(.8, .8, .2, s * 5.6, 7.4, 1.1, [side, 0, 0]))]), K.glow('#ffe2ac', 6)); G.add(L); G.userData = { lamp: [0, 16.4, 1.4], low: s2.map(s => [s * 5.6, 7.4, 1.4]) }; return G;
-}
 /** 바퀴 여러 개. list: [x, y, z]. tick(굴러간 거리) */
-export function wheels(list, r = 2.5) { const geo = K.fuse([new THREE.TorusGeometry(r, .34, 8, 28), new THREE.CylinderGeometry(.6, .6, .8, 16).rotateX(Math.PI / 2), ...[0, 1, 2, 3].map(i => K.box(r * 2, .3, .3, 0, 0, 0, .1, [0, 0, i * TAU / 8]))]), m = many(geo, K.iron(), list.length, (o, i) => { o.position.set(...list[i]); }); m.userData.tick = d => m.userData.set((o, i) => { o.position.set(...list[i]); o.rotation.z = -d / r; }); return m; }
+export function wheels(list,r=2.5) {
+  const geo=K.fuse([new THREE.TorusGeometry(r-.28,.31,7,36),new THREE.TorusGeometry(r-.14,.095,6,36).translate(0,0,.26),
+    K.tube(.59,.62,.86,0,0,0,[Math.PI/2,0,0]),K.tube(.39,.39,1.04,0,0,0,[Math.PI/2,0,0],8),
+    ...Array.from({length:7},(_,i)=>new THREE.BoxGeometry(r*1.79,.19,.28).rotateZ(i*Math.PI/7)),
+    new THREE.BoxGeometry(r*.74,.49,.43).translate(0,r*.68,0)]);
+  const m=many(geo,K.iron(),list.length,(o,i)=>{o.position.set(...list[i]);});
+  m.userData.tick=d=>m.userData.set((o,i)=>{o.position.set(...list[i]);o.rotation.z=-d/r;}); return m;
+}
 /** 옆에서 본 객차. holes는 사진 창 [x, y, w, h], 몸통은 x0..x1, y0..y1 */
 export function coach(scene, holes, x0, x1, y0, y1) {
   const w = x1 - x0, x = (x0 + x1) / 2, h = y1 - y0, y = (y0 + y1) / 2, rail = y0 - 4.4;
@@ -65,10 +64,27 @@ export function coach(scene, holes, x0, x1, y0, y1) {
   const ground = K.solid(new THREE.PlaneGeometry(w * 3 + 200, 120).rotateX(-Math.PI / 2).translate(x, rail - 3, 0), K.snowMat(), scene); ground.castShadow = false;
   scene.add(K.pools(holes.map(([a, , c]) => [a, rail - 2.9, 7, c * 1.7, 22, '#ff9a42', .5]))); return W;
 }
-/** 창문만 반짝이며 멀리 달리는 기차. 앞머리가 x=0, 뒤로 n칸 */
-export function farTrain(n, s = 1) {
-  const G = new THREE.Group(), L = 13; G.add(new THREE.Mesh(K.fuse([...Array(n)].map((_, i) => K.box(L - .7, 4, 3, -14 - i * L, 2.4, 0, .5)).concat([K.box(4, 4.6, 3, -4.6, 2.6, 0, .4), K.tube(1.5, 1.5, 7, 1, 2.2, 0, [0, 0, Math.PI / 2]), K.tube(.4, .5, 1.6, 3, 4.4, 0)])), K.enamel('#0c2a38')));
-  G.add(many(new THREE.PlaneGeometry(1.5, 1.5), new THREE.MeshBasicMaterial(), n * 5, (o, i, c) => { o.position.set(-9.4 - (i / 5 | 0) * L - (i % 5) * 2.2, 2.7, 1.56); c.set(i % 7 === 3 ? '#ffe0a0' : '#ffae52').multiplyScalar(2.6); return true; }));
-  const h = K.halos([[4.8, 2.4, 1, 6, '#ffe2ac', 2.2], ...[...Array(n)].map((_, i) => [-14 - i * L, 2.6, 2, 8, '#ff9a42', .3])]); G.add(h); G.scale.setScalar(s); return G;
+/** 안내판 뒤와 엔딩용 원경. 실루엣과 차륜·창의 밝기는 살리고 작은 부품은 생략한다. */
+export function farTrain(n,s=1) {
+  const G=new THREE.Group(), L=13, cross=[0,0,Math.PI/2], side=[Math.PI/2,0,0];
+  const bar=(w,h,d,x,y,z)=>new THREE.BoxGeometry(w,h,d).translate(x,y,z);
+  const body=[K.box(4,3.94,3.36,-4.6,2.84,0,.18),K.tube(1.33,1.33,7,1,2.79,0,cross,32),
+    K.tube(.37,.45,1.44,3.41,4.56,0),K.tube(.52,.48,.22,3.41,5.28,0),K.tube(.41,.51,.89,.43,4.19,0)];
+  const chassis=[bar(11.95,.37,3.46,-.72,1.68,0),K.box(4.45,.43,3.8,-4.6,4.91,0,.2),bar(9,.09,.09,.2,2.48,1.42)];
+  for(const x of [-5.31,-3.53,-1.75,.03,1.81,3.59]) chassis.push(K.tube(.85,.85,.41,x,.85,1.16,side,16));
+  for(const x of [-1.6,.08,1.88,3.95,4.42]) chassis.push(K.tube(1.38,1.38,.13,x,2.79,0,cross,24));
+  const panes=[bar(1.15,1.33,.16,-5.33,3.53,1.72),bar(1.15,1.33,.16,-3.85,3.53,1.72)];
+  for(let i=0;i<n;i++){
+    const x=-14-i*L;
+    body.push(K.box(L-.6,3.28,3,x,2.54,0,.17));
+    chassis.push(K.box(L-.36,.6,3.31,x,4.29,0,.27),bar(L,.32,3.12,x,1,0),bar(L-.55,.11,.13,x,1.81,1.52));
+    for(const a of [-4.88,-3.38,3.38,4.88]) chassis.push(K.tube(.63,.63,.45,x+a,.63,1.14,side,12));
+  }
+  G.add(new THREE.Mesh(K.fuse(body),K.enamel('#143537')),new THREE.Mesh(K.fuse(chassis),K.iron()),new THREE.Mesh(K.fuse(panes),K.glow('#ffa558',1.8)));
+  G.add(many(new THREE.PlaneGeometry(1.48,1.38),new THREE.MeshBasicMaterial(),n*5,(o,i,c)=>{
+    o.position.set(-9.6-(i/5|0)*L-(i%5)*2.2,2.87,1.53); c.set(i%7===3?'#ffdb97':'#ffb364').multiplyScalar(.42+2.3*Math.abs(Math.cos(i*17)));return true;
+  }));
+  G.add(K.halos([[4.72,4,.8,4,'#ffe2ac',1.45],...Array.from({length:n},(_,i)=>[-14-i*L,2.65,2,7,'#ff9a42',.15])]));
+  G.scale.setScalar(s); return G;
 }
 export { K, clamp, lerp };
