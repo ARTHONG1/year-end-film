@@ -32,7 +32,8 @@ const ARR = (TALL ? 'D:L1 A:L2 D:L3 G:L4 D:A A:B G:no Asus:up D:A A:B Bm:C G:D A
   : 'D:L1 A:L2 D:L3 G:L4 Asus:up D:A A:B Bm:C G:no Em:no Asus:up D:A A:B Bm:C G:D D:A Asus:E Em:E G:D Asus:up D:L1 A:L2 D:L3 G:L4 D:L5 A:L2 D:no').split(' ').map(x => x.split(':'));
 const SONG = ARR.map(x => x[0]);
 
-export async function renderAudio({ synth = true } = {}) {
+// score: 컨셉이 가진 음악과 효과음. 없으면 필름 컨셉의 것을 쓴다
+export async function renderAudio({ synth = true, score } = {}) {
   const ac = new OfflineAudioContext(2, Math.ceil(DURATION * SR), SR), S = Object.fromEntries(SCENES.map(s => [s.id, s.start]));
   const master = ac.createDynamicsCompressor(); master.threshold.value = -13; master.ratio.value = 3; master.attack.value = .008; master.release.value = .22;
   const out = ac.createGain(); out.gain.value = .92; out.gain.setValueAtTime(.92, DURATION - 1.6); out.gain.linearRampToValueAtTime(0, DURATION - .05); master.connect(out).connect(ac.destination);
@@ -44,7 +45,8 @@ export async function renderAudio({ synth = true } = {}) {
   const burst = (t, f, q, v, dec, to = sfx, type = 'bandpass') => { if (t < 0) return; at(t, () => { const g = gain(0, to); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0004, t + dec); play(N, t, filt(type, f, q, g), { off: (t * 1.37) % 3, dur: dec + .02 }); }); };
   const tone = (t, f0, f1, v, dec, to, type = 'sine') => at(t, () => { const o = ac.createOscillator(), g = gain(0, to); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dec * .5); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0004, t + dec); o.connect(g); o.start(t); o.stop(t + dec + .02); });
 
-  if (synth) {
+  if (score) score(kit({ ac, S, synth, mus, sfx, rev, N, at, gain, filt, play, burst, tone }));
+  else { if (synth) {
     const cache = {}, r = rng(42), tone1 = filt('lowpass', 5200, .4, mus), send = gain(.5, rev);
     const piano = (t, m, v) => { if (t >= DURATION) return; const vv = v * lerp(.9, 1.1, r()), dt = (r() - .5) * .012; at(t - .02, () => { const g = gain(vv, tone1), p = ac.createStereoPanner(); p.pan.value = (m - 64) / 60; p.connect(g); g.connect(send); play(cache[m] ??= pianoNote(ac, m), Math.max(0, t + dt), p); }); };
     const bell = (t, m, v) => at(t, () => { for (const [k, a, d] of [[1, 1, 1.9], [3.01, .22, .7], [5.4, .1, .28]]) { const o = ac.createOscillator(), g = gain(0, mus), w = gain(.5, rev); o.frequency.value = hz(m) * k; g.connect(w); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * a, t + .004); g.gain.exponentialRampToValueAtTime(.0002, t + d); o.connect(g); o.start(t); o.stop(Math.min(DURATION, t + d)); } });
@@ -89,12 +91,40 @@ export async function renderAudio({ synth = true } = {}) {
   const fr = rng(41), boom = (t, v) => { const p = ac.createStereoPanner(); p.pan.value = fr() * 1.4 - .7; p.connect(sfx); tone(t, 92 + fr() * 30, 34, .5 * v, .5, p); burst(t, 420, .5, .5 * v, .5, p, 'lowpass'); burst(t, 1200, .4, .12 * v, 1.1, rev); for (let i = 0; i < 16; i++) burst(t + .22 + fr() * .75, 3200 + fr() * 4200, 3, (.03 + fr() * .06) * v, .014, p); };
   { const t0 = S.finale + 1.7, g = gain(0, sfx), o = ac.createOscillator(); o.frequency.setValueAtTime(620, t0); o.frequency.exponentialRampToValueAtTime(2100, t0 + .72); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.035, t0 + .2); g.gain.linearRampToValueAtTime(0, t0 + .76); o.connect(g); o.start(t0); o.stop(t0 + .8); }
   boom(S.finale + BAR, 1); for (let t = BAR + BEAT; t < 8.2; t += BEAT) boom(S.finale + t, .34 + fr() * .2);
-  shutter(S.finale + 4.4, .8);
+  shutter(S.finale + 4.4, .8); }
 
   later.sort((a, b) => a[0] - b[0]); let i = 0; const flush = until => { while (i < later.length && later[i][0] < until) later[i++][1](); }, STEP = 1.25, LEAD = .1;
   if (ac.suspend) { flush(STEP + LEAD); for (let t = STEP; t < DURATION; t += STEP) ac.suspend(t).then(() => { flush(t + STEP + LEAD); ac.resume(); }); } else flush(Infinity);
   const buf = await ac.startRendering(); let pk = 0; for (let c = 0; c < 2; c++) for (const v of buf.getChannelData(c)) pk = Math.max(pk, Math.abs(v));
-  const k = !synth ? 1.5 : pk > 0 ? 1.38 / pk : 1, lim = x => { const a = Math.abs(x); return a < .6 ? x : Math.sign(x) * (.6 + .28 * Math.tanh((a - .6) / .28)); }; for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = lim(d[i] * k); } return buf;
+  const k = !synth ? 1.5 : pk > 0 ? 1.38 * (score?.trim ?? 1) / pk : 1, lim = x => { const a = Math.abs(x); return a < .6 ? x : Math.sign(x) * (.6 + .28 * Math.tanh((a - .6) / .28)); }; for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = lim(d[i] * k); } return buf;
+}
+
+// 컨셉들이 함께 쓰는 악기. mus는 음악, sfx는 효과음 통로다. synth가 false면(내 음악을 고르면) 악기 쪽은 울리지 않는다
+function kit(K) {
+  const { ac, mus, rev, N, at, gain, filt, play, burst, tone, synth } = K, cache = {}, r = rng(42), soft = filt('lowpass', 5200, .4, mus), send = gain(.5, rev), end = t => Math.min(DURATION, t), if_ = f => (...a) => { if (synth && a[0] >= 0 && a[0] < DURATION) f(...a); };
+  const osc = (t, f, type, v, atk, dec, to, det = 0, pan = 0) => at(t, () => { const o = ac.createOscillator(), g = gain(0, to), p = ac.createStereoPanner(); o.type = type; o.frequency.value = f; o.detune.value = det; p.pan.value = pan; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + atk); g.gain.exponentialRampToValueAtTime(.0002, t + dec); o.connect(p).connect(g); o.start(t); o.stop(end(t + dec + .02)); });
+  const both = gain(1, mus), wet = gain(.5, rev); both.connect(wet);
+  const ring = (t, f, v, parts, to = both) => { for (const [k, a, d] of parts) osc(t, f * k, 'sine', v * a, .004, d, to); };
+  return { ...K, rng, hz, lerp, BEAT, BAR, DURATION, SCENES, r, osc, ring, both,
+    piano: if_((t, m, v) => { const vv = v * lerp(.9, 1.1, r()), dt = (r() - .5) * .012; at(t - .02, () => { const g = gain(vv, soft), p = ac.createStereoPanner(); p.pan.value = (m - 64) / 60; p.connect(g); g.connect(send); play(cache[m] ??= pianoNote(ac, m), Math.max(0, t + dt), p); }); }),
+    bell: if_((t, m, v) => ring(t, hz(m), v, [[1, 1, 1.9], [3.01, .22, .7], [5.4, .1, .28]])),
+    mallet: if_((t, m, v) => ring(t, hz(m), v, [[1, 1, .55], [3.93, .28, .16], [9.2, .06, .05]])), // 실로폰·마림바
+    pluck: if_((t, m, v, dec = 1.4) => { for (let n = 1; n <= 7; n++) osc(t, hz(m) * n * (1 + .0002 * n * n), 'sine', v * Math.abs(Math.sin(n * .72)) / n, .003, dec / (1 + (n - 1) * .42), both, 0, (m - 66) / 50); }), // 하프·기타
+    flute: if_((t, m, v, len) => at(t, () => { const o = ac.createOscillator(), o2 = ac.createOscillator(), g = gain(0, both), vib = ac.createOscillator(), vg = ac.createGain(), h = gain(.16, g), e = end(t + len + .12); o.type = 'sine'; o2.type = 'triangle'; o.frequency.value = hz(m); o2.frequency.value = hz(m) * 2; vib.frequency.value = 5.1; vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(hz(m) * .006, t + Math.min(.5, len)); vib.connect(vg); vg.connect(o.frequency); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .06); g.gain.setValueAtTime(v, Math.max(t + .06, t + len - .06)); g.gain.linearRampToValueAtTime(0, e); o.connect(g); o2.connect(h); o.start(t); o2.start(t); vib.start(t); o.stop(e); o2.stop(e); vib.stop(e); })), // 휘파람·플루트
+    pad: if_((t, len, notes, v, { f0 = 700, f1 = 1500, type = 'sawtooth', atk = .7 } = {}) => at(t, () => { const pf = filt('lowpass', f0, .3, both); pf.frequency.setValueAtTime(f0, t); pf.frequency.linearRampToValueAtTime(f1, t + len); for (const m of notes) for (const [det, pan] of [[-8, -.7], [7, .7]]) { const o = ac.createOscillator(), g = gain(0, pf), p = ac.createStereoPanner(), e = end(t + len + .75); o.type = type; o.frequency.value = hz(m); o.detune.value = det + r() * 3; p.pan.value = pan; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + Math.min(atk, len * .6)); g.gain.setValueAtTime(v, t + len - .1); g.gain.linearRampToValueAtTime(0, e); o.connect(p).connect(g); o.start(t); o.stop(e); } })),
+    bass: if_((t, m, v, len = BEAT * .95, type = 'triangle') => osc(t, hz(m), type, v, .02, len, mus)),
+    kick: if_((t, v = .5) => { tone(t, 128, 44, v, .32, mus); burst(t, 2400, 1, v * .1, .02, mus); }),
+    snare: if_((t, v = .22) => { burst(t, 1900, .7, v, .17, mus); burst(t, 1900, .7, v * .5, .3, rev); tone(t, 210, 160, v * .5, .12, mus, 'triangle'); }),
+    hat: if_((t, v = .04, dec = .035) => burst(t, 9000, .8, v, dec, mus, 'highpass')),
+    clap: if_((t, v = .2) => { for (const d of [0, .011, .024]) burst(t + d, 1500, 1.1, v, .09, mus); burst(t, 1500, 1, v * .5, .25, rev); }),
+    sleigh: if_((t, v = .07) => { for (const f of [6200, 8300]) burst(t, f, 9, v, .075, mus); }),
+    crash: if_((t, v = .16) => { burst(t, 5200, .3, v, 2.1, mus, 'highpass'); burst(t, 5200, .3, v * .6, 1.4, rev, 'highpass'); }),
+    // 여기부터는 효과음. 내 음악을 골라도 울린다
+    whoosh: (t0, t1, v = .14, f0 = 400, f1 = 6500, to = K.sfx) => at(t0, () => { const g = gain(0, to), f = filt('bandpass', f0, .8, g); f.frequency.setValueAtTime(f0, t0); f.frequency.exponentialRampToValueAtTime(f1, t1); g.gain.setValueAtTime(.0005, t0); g.gain.exponentialRampToValueAtTime(v, lerp(t0, t1, .8)); g.gain.linearRampToValueAtTime(0, t1); play(N, t0, f, { off: t0 % 1, dur: Math.min(2.9, t1 - t0) }); }),
+    hum: (t0, t1, v, f = 400, type = 'lowpass', q = .8) => at(t0, () => { const g = gain(0, K.sfx); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(v, t0 + Math.min(.6, (t1 - t0) / 3)); g.gain.setValueAtTime(v, t1 - Math.min(.6, (t1 - t0) / 3)); g.gain.linearRampToValueAtTime(0, t1); play(N, t0, filt(type, f, q, g), { loop: true, dur: t1 - t0 }); }), // 이어지는 배경 소리
+    toll: (t, v, f = 146.83) => ring(t, f, v, [[.5, .5, 7], [1, 1, 6], [1.19, .5, 4.5], [1.5, .3, 3.4], [2.01, .36, 2.8], [2.74, .2, 1.6], [3.76, .1, .9]].map(([k, a, d]) => [k, a, Math.min(d, DURATION - t - .05)])),
+    boom: (t, v) => { tone(t, 92 + r() * 30, 34, .5 * v, .5, K.sfx); burst(t, 420, .5, .5 * v, .5, K.sfx, 'lowpass'); burst(t, 1200, .4, .12 * v, 1.1, rev); for (let i = 0; i < 16; i++) burst(t + .22 + r() * .75, 3200 + r() * 4200, 3, (.03 + r() * .06) * v, .014); },
+  };
 }
 
 // 남긴 장면만 마디 단위로 이어 붙이고, 사용자가 고른 음악이 있으면 함께 섞는다

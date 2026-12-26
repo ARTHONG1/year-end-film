@@ -1,6 +1,6 @@
 // node tools/layout-check.mjs → 장면마다 사진이 화면 안에 들어오는 비율과 글자의 명암비를 잰다 (사진 구성 4가지)
-import { launch, URL0 } from './pw.mjs'; import { execSync } from 'child_process';
-execSync(`npx esbuild src/dev.js --bundle --define:TALL=${!!process.env.TALL} --format=esm --outfile=.shots/dev.bundle.js --log-level=error`, { stdio: 'inherit' });
+import { launch, URL0 } from './pw.mjs'; import { bundle } from './bundle.mjs';
+await bundle('src/dev.js', { format: 'esm', outfile: '.shots/dev.bundle.js' });
 const b = await launch(), sets = { 섞어서: undefined, 세로만: [1, 3, 4, 5, 7], 가로만: [2, 6, 9, 12], 한장: [3] };
 for (const [name, only] of Object.entries(sets)) {
   const p = await b.newPage(); p.on('pageerror', e => console.log('PAGEERR', e.stack)); p.on('console', m => m.type() === 'error' && console.log('ERR', m.text().slice(0, 500)));

@@ -20,7 +20,7 @@ export async function exportPptx(film, { title = '연말 필름', onProgress = (
     const pl = film.plate(s.id, { w: W, h: H, sub: 1, taps: 48 }), slide = px.addSlide(); let group = 0;
     const [bc, bg] = mk(W, H); bg.drawImage(film.canvas, 0, 0, W, H);
     const flat = pl.prints.some(p => p.flat); if (pl.shade && !flat) pl.shade(bg, 1);
-    if (pl.mosaic) { bg.fillStyle = '#0a0605'; bg.fillRect(0, 0, W, H); }
+    const LK = pl.look ?? {}; if (pl.mosaic) { bg.fillStyle = LK.back ?? '#0a0605'; bg.fillRect(0, 0, W, H); }
     slide.background = { data: jpg(bc) };
     const at = (x, y, w, h) => ({ x: x / IN, y: y / IN, w: w / IN, h: h / IN });
     const photo = (p, x, y, w, h, name, rotate = 0) => slide.addImage({ data: crop(p, w, h), ...at(x, y, w, h), rotate, objectName: name, altText: name });
@@ -45,6 +45,7 @@ export async function exportPptx(film, { title = '연말 필름', onProgress = (
         const [c, g] = mk(Math.round((x1 - x0) * f), Math.round((y1 - y0) * f)); g.drawImage(a, -(x0 - l) * f, -(y0 - t) * f); slide.addImage({ data: jpg(c), ...at(x0, y0, x1 - x0, y1 - y0), objectName: '사진', altText: '사진' }); continue;
       }
       let seen = 0; for (let i = 0; i < 100; i++) { const x = (i % 10 + .5) / 10 - .5, y = ((i / 10 | 0) + .5) / 10 - .5, X = r.cx + x * r.w * Math.cos(r.rot) - y * r.h * Math.sin(r.rot), Y = r.cy + x * r.w * Math.sin(r.rot) + y * r.h * Math.cos(r.rot); if (X > 0 && X < W && Y > 0 && Y < H) seen++; } if (seen < 25) continue;
+      if (r.style === 'bare') { photo(r.p, l, t, r.w, r.h, `사진 ${++k}`, deg(r.rot)); continue; } // 틀은 배경에 이미 그려져 있다
       const G = `G${++group}~`, i = ++k, pol = r.style === 'polaroid', m = r.w * (pol ? .065 : .045), pw = r.w - 2 * m, ph = pol ? Math.min(pw * r.h / (r.w * 1.22), r.h - 2 * m) : r.h - 2 * m, R = deg(r.rot);
       const put = (dx, dy, w, h) => { const cx = r.cx + dx * Math.cos(r.rot) - dy * Math.sin(r.rot), cy = r.cy + dx * Math.sin(r.rot) + dy * Math.cos(r.rot); return [cx - w / 2, cy - h / 2, w, h]; };
       slide.addShape('rect', { ...at(l, t, r.w, r.h), rotate: R, fill: { color: pol ? 'F4EFE3' : 'F9F5EB' }, line: { color: 'DDD3BF', width: .25 }, shadow: { type: 'outer', color: '000000', opacity: .5, blur: 16, offset: 7, angle: 60 }, objectName: `${G}인화지 ${i}` });
@@ -52,12 +53,12 @@ export async function exportPptx(film, { title = '연말 필름', onProgress = (
       if (pol) { const h = r.h - m - ph; slide.addText(r.caption || ' ', { ...at(...put(0, r.h / 2 - h / 2, pw, h)), rotate: R, fontFace: FACE.pen, fontSize: Math.max(8, fitFont(mg, r.caption || ' ', F.pen, r.w * .125, pw) / 2), color: '33302F', align: 'center', valign: 'middle', margin: 0, wrap: false, objectName: `${G}글자 ${i}` }); }
     }
     if (pl.shade && flat) { const [c, g] = mk(1240, H); pl.shade(g, 1); slide.addImage({ data: c.toDataURL('image/png'), ...at(0, 0, 1240, H), objectName: '글자 뒤 그늘', altText: '그늘' }); }
-    if (pl.mosaic) pl.texts.forEach(t => { if (t.k === 'date') Object.assign(t, { x: 1360, y: 1004, w: 500, h: 56, size: 28 }); }); /* 밀착 인화지 아래쪽 여백으로 옮긴다 */ if (pl.mosaic) pl.texts.push({ s: 'YEAR 365', x: 60, y: 1004, w: 500, h: 56, font: 'sans', size: 28, color: 'FF9A45' });
+    if (pl.mosaic) pl.texts.forEach(t => { if (t.k === 'date') Object.assign(t, { x: 1360, y: 1004, w: 500, h: 56, size: 28 }); }); /* 밀착 인화지 아래쪽 여백으로 옮긴다 */ if (pl.mosaic) pl.texts.push({ s: 'YEAR 365', x: 60, y: 1004, w: 500, h: 56, font: 'sans', size: 28, color: LK.ink ?? 'FF9A45' });
     let q = 0;
     for (const t of pl.texts) {
       if (t.rule) { slide.addShape('line', { ...at(t.x, t.y, t.w, 0), line: { color: t.color, width: 1.25 }, objectName: '줄' }); continue; } if (!t.s?.trim()) continue;
       const z = t.fit ? fitFont(mg, t.s, F[t.font], t.size, t.fit, (t.gap ?? 0) / t.size) : t.size;
-      slide.addText(t.s, { ...at(t.x, t.y, t.w, t.h), fontFace: FACE[t.font], bold: t.font !== 'pen', fontSize: Math.round(z * 5) / 10, color: t.color, align: t.align ?? 'left', valign: t.valign ?? 'middle', margin: 0, wrap: false, objectName: `글자 ${++q}`, ...(t.gap && { charSpacing: t.gap / 2 }), ...(t.lead && { lineSpacing: t.lead / 2 }), ...(t.glow && { glow: { size: 9, opacity: .4, color: '3C1004' } }) });
+      slide.addText(t.s, { ...at(t.x, t.y, t.w, t.h), fontFace: FACE[t.font], bold: t.font !== 'pen', fontSize: Math.round(z * 5) / 10, color: t.color, align: t.align ?? 'left', valign: t.valign ?? 'middle', margin: 0, wrap: false, objectName: `글자 ${++q}`, ...(t.gap && { charSpacing: t.gap / 2 }), ...(t.lead && { lineSpacing: t.lead / 2 }), ...(t.glow && { glow: { size: 9, opacity: .4, color: LK.glow ?? '3C1004' } }) });
     }
     onProgress((n + 1) / list.length * .85); await pause();
   }

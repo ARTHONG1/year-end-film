@@ -6,6 +6,8 @@ import { FPS, SCENES } from './util.js';
 import { DEMO, paint, forgetDemo } from './demo.js';
 import * as store from './store.js';
 import { script, inked, F } from './glyph.js';
+import { LIST, known, cards } from './themes/list.js';
+import { themeOf } from './themes/all.js';
 
 const SRC = '<!doctype html>\n' + document.documentElement.outerHTML; // 내용만 갈아 끼워 다시 저장하려고 처음 모습을 보관한다
 const $ = id => document.getElementById(id), MAX = 60, SIDE = 2048, OPEN = '<script id="deck" type="application/json">';
@@ -13,10 +15,11 @@ const deck = JSON.parse($('deck').textContent), day = new Date(), lastDay = `${d
 
 const T = { name: '우리 가족', school: '열두 달의 기록', date: lastDay, from: '하늘', message: '별일 없던 하루들이\n사진 속에 모여\n한 해가 되었네.\n함께라서 참 따뜻했어.\n새해에도 잘 부탁해!', big: '올 한 해', end: '새해 복 많이 받아', cap0: '참 좋았던 날', cap1: '우리 함께', cap2: '고마워', cap3: '우리 가족', line0: '올해도 수고했어', line1: '많이 웃었지', line2: '새해에도 함께', line3: '사랑해', ...deck.text };
 const LABEL = { name: ['영상의 주인공', 20], school: ['작은 제목', 24], date: ['한 해의 마지막 날'], from: ['보내는 사람', 20], message: ['편지', 400], big: ['큰 제목', 8], end: ['마지막 인사', 16] };
-for (let i = 0; i < 4; i++) { LABEL['cap' + i] = LABEL['line' + i] = [`폴라로이드 ${i + 1}에 쓸 말`, 14]; }
+const label = k => LABEL[k] ?? [`${theme.capWord ?? '폴라로이드'} ${+k.at(-1) + 1}에 쓸 말`, 14], title = s => theme.labels?.[s.id] ?? s.label;
 const FIELDS = { camera: ['date'], title: ['big', 'name', 'school', 'date'], strip: [], darkroom: [], cuts: ['date'], table: ['cap0', 'cap1', 'cap2', 'cap3', 'date'], line: ['line0', 'line1', 'line2', 'line3'], letter: ['name', 'message', 'from', 'date'], finale: ['end', 'name', 'school', 'date'] };
 const usedBy = k => Object.keys(FIELDS).filter(id => FIELDS[id].includes(k));
 
+let theme = themeOf(deck.theme ?? location.hash.slice(1)); // 지금 컨셉
 let photos = [], pins = {}, music = null, film = null, busy = false, job = null, url = null;
 let rev = 0, saved = 0; const changed = () => { rev++; soon(); }; // 고칠 때마다 rev가 오르고, HTML로 저장된 것이 확인되면 saved가 따라간다
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10), rest = (ms = 0) => new Promise(f => setTimeout(f, ms));
@@ -30,7 +33,7 @@ const scene = id => SCENES.find(s => s.id === id), el = (t, o = {}, ...c) => { c
 
 // ---------- 첫 화면 ----------
 // 준비하는 동안 제목이 손글씨로 써지고, 다 되면 그 뒤에서 필름이 돌아간다
-let intro = true, signTo = 0, signed = 0; const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, peek = [0, 0], aimAt = [0, 0], BEHIND = [document.querySelector('header'), document.querySelector('.bar'), $('reel'), $('note'), $('sound'), $('panel')];
+let intro = true, heroAt = 0, signTo = 0, signed = 0; const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, peek = [0, 0], aimAt = [0, 0], BEHIND = [document.querySelector('header'), document.querySelector('.bar'), $('reel'), $('note'), $('sound'), $('panel')];
 {
   const brand = () => { const lg = inked($('logo').getContext('2d')), lw = script(lg, '연말 필름', 92).width; $('logo').width = Math.ceil(lw + 16); $('logo').height = 104; lg.fillStyle = '#f6ead6'; lg.font = F.pen(92); lg.fillText('연말 필름', 8, 82); }; brand(); $('logo').addEventListener('contextrestored', brand);
   const g = inked($('sign').getContext('2d')), z = 1480 / script(g, '연말 필름', 100).width * 100, word = script(g, '연말 필름', z); $('sign').height = Math.ceil(z * 1.16); g.fillStyle = '#fff3dc';
@@ -39,8 +42,8 @@ let intro = true, signTo = 0, signed = 0; const calm = matchMedia('(prefers-redu
   BEHIND.forEach(e => { e.inert = true; });
 }
 function overture() { // 소리 없이 도는 필름. 마우스를 따라 카메라가 살짝 움직인다
-  signTo = 1.001; $('stage').classList.add('lit'); $(deck.text ? 'watch' : 'make').focus({ preventScroll: true }); const t0 = performance.now();
-  if (calm) return film.hero(2.2, FINE); const loop = () => { if (!intro) return; for (const i of [0, 1]) peek[i] += (aimAt[i] - peek[i]) * .05; film.hero((performance.now() - t0) / 1000, { ...q, peek }); pace(); requestAnimationFrame(loop); }; loop();
+  signTo = 1.001; $('stage').classList.add('lit'); $(deck.text ? 'watch' : 'make').focus({ preventScroll: true }); heroAt = performance.now();
+  if (calm) return film.hero(2.2, FINE); const loop = () => { if (!intro) return; requestAnimationFrame(loop); if (!film.ready) return; for (const i of [0, 1]) peek[i] += (aimAt[i] - peek[i]) * .05; film.hero((performance.now() - heroAt) / 1000, { ...q, peek }); pace(); }; loop();
 }
 function enter(then, glide = true) {
   if (!intro || !film?.ready || busy) return; intro = false;
@@ -51,6 +54,26 @@ $('stage').addEventListener('pointermove', e => { if (intro && e.pointerType ===
 $('other').hidden = !!deck.id || !location.protocol.startsWith('http'); // 저장한 HTML은 그 안의 영상만 연다
 $('intro').onclick = e => e.stopPropagation(); $('make').onclick = () => enter(); $('watch').onclick = () => enter(() => { at = null; pos = 0; $('full').onclick(); }, false);
 if (deck.text) { $('lead').textContent = [T.school, T.name].map(s => s.trim()).filter(Boolean).join(' ') || '올 한 해의 필름'; $('watch').textContent = '영상 보기'; $('make').textContent = '고치기'; $('watch').classList.add('main'); $('make').classList.remove('main'); $('watch').after($('make')); }
+
+// ---------- 컨셉 ----------
+// 사진과 글, 빼 둔 장면, 고른 음악은 그대로 두고 장면만 새로 만든다
+let want = theme.id, turning = false; const marked = [cards($('themes'), id => turn(id)), cards($('themes2'), id => { $('looks').close(); turn(id); }, true)];
+function wear(id) { // 이름과 표시를 지금 컨셉에 맞춘다
+  if (theme.id !== id) { theme = themeOf(id); tracks = {}; stale(); } $('look').textContent = `컨셉: ${LIST.find(x => x.id === id).name}`; $('fields').dataset.for = ''; marked.forEach(f => f(id));
+  if (!deck.id && location.protocol.startsWith('http')) { history.replaceState(null, '', '#' + id); $('other').href = '../#' + id; }
+}
+async function turn(id) {
+  want = id; if (turning || busy || live || !film?.ready) return; let bad = false; turning = true;
+  while (want !== theme.id) { // 바꾸는 동안 다른 것을 고르면 마지막에 고른 것으로 간다
+    const was = theme.id, to = want; halt(); clearTimeout(timer); clearTimeout(fine); todo.clear(); slot = -1; key = ''; tipOn = false; loading = true; lock(true); $('stage').classList.add('turn'); wear(to);
+    const go = async () => { const seen = lists; await film.use(theme, { data: data(), list: id => lists[id] }, k => { if (intro) marked[0](theme.id, k); else wait('컨셉을 바꾸고 있어요', k); }); if (lists !== seen) await film.rebuild(SCENES.map(s => s.id)); };
+    try { await go(); } catch (e) { console.error(e); if (!film.r.getContext().isContextLost()) { bad = true; want = was; wear(was); await go(); } }
+    if (film.ready) thumbs(SCENES.map(s => s.id)); loading = false; wait(null); lock(false); $('stage').classList.remove('turn'); marked[0](theme.id);
+  }
+  turning = false; changed(); if (intro) { heroAt = performance.now(); if (calm && film.ready) film.hero(2.2, FINE); } else if (film.ready && !mending) pick(cur);
+  if (!intro) note(bad ? '이 컨셉은 열지 못해서 이전 컨셉으로 돌아왔어요.' : '컨셉을 바꿨어요. 사진과 글은 그대로예요.', bad); sound().catch(e => console.error(e));
+}
+$('look').onclick = () => { if (!busy) { pause(); $('looks').showModal(); } }; $('looksNo').onclick = () => $('looks').close(); $('themes').hidden = !!deck.text;
 
 // ---------- 사진 ----------
 let losses = 0; // 그래픽 장치가 멈춘 횟수. 그때마다 그려 둔 그림이 모두 지워진다
@@ -122,9 +145,9 @@ addEventListener('drop', e => { if (e.dataTransfer?.files.length) { e.preventDef
 
 // ---------- 편집 칸 ----------
 function panel() {
-  const s = scene(cur), off = film?.off.has(cur); $('scene').textContent = s.label; $('skip').textContent = off ? '다시 넣기' : '이 장면 빼기'; $('skip').disabled = busy || (!off && film?.active.length === 1);
+  const s = scene(cur), off = film?.off.has(cur); $('scene').textContent = title(s); $('skip').textContent = off ? '다시 넣기' : '이 장면 빼기'; $('skip').disabled = busy || (!off && film?.active.length === 1);
   $('slots').replaceChildren(...(lists[cur] ?? []).map((p, i) => {
-    const b = el('button', { type: 'button', disabled: busy }); b.style.backgroundImage = `url(${p.thumb})`; b.style.backgroundPosition = `${p.fx * 100}% ${p.fy * 100}%`; b.setAttribute('aria-label', `${s.label} 사진 ${i + 1}`); b.setAttribute('aria-pressed', i === slot);
+    const b = el('button', { type: 'button', disabled: busy }); b.style.backgroundImage = `url(${p.thumb})`; b.style.backgroundPosition = `${p.fx * 100}% ${p.fy * 100}%`; b.setAttribute('aria-label', `${title(s)} 사진 ${i + 1}`); b.setAttribute('aria-pressed', i === slot);
     b.onclick = () => slot === i ? close() : select({ slot: i }); b.ondragover = () => b.classList.add('over'); b.ondragleave = () => b.classList.remove('over'); b.ondrop = e => { if (!e.dataTransfer.files.length) return; e.preventDefault(); e.stopPropagation(); land(e.dataTransfer, i); }; return el('li', {}, b);
   }));
   const p = lists[cur]?.[slot]; $('edit').hidden = !p;
@@ -137,14 +160,14 @@ function panel() {
 }
 // 옆 칸(f_)과 화면 위 칸(t_)은 같은 글을 고친다
 function field(k, pre) {
-  const [t, max] = LABEL[k], i = el(k === 'message' ? 'textarea' : 'input', { id: pre + k, value: T[k] }); if (k === 'date') i.type = 'date'; if (max) i.maxLength = max; i.autocomplete = 'off';
+  const [t, max] = label(k), i = el(k === 'message' ? 'textarea' : 'input', { id: pre + k, value: T[k] }); if (k === 'date') i.type = 'date'; if (max) i.maxLength = max; i.autocomplete = 'off';
   i.oninput = () => { T[k] = i.value; const o = $((pre === 'f_' ? 't_' : 'f_') + k); if (o) o.value = i.value; changed(); touch(usedBy(k)); };
   if (pre === 'f_') i.onfocus = () => { if (key !== k) select({ key: k }, false); }; else i.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && k !== 'message') close(); };
   return el('label', {}, el('span', { textContent: t }), i);
 }
 function reel() {
-  if (!$('reel').children.length) $('reel').append(...SCENES.map(s => { const b = el('button', { type: 'button', onclick: () => pick(s.id) }, el('canvas', { width: SMALL.w, height: SMALL.h, oncontextrestored: () => { if (film?.ready && !mending) { thumbs([s.id]); if (!playing && !intro) show(pos); } } }), el('i'), s.label, el('small', { textContent: `사진 ${s.slots}${FIELDS[s.id].length ? ` · 글 ${FIELDS[s.id].length}` : ''}` })); b.dataset.id = s.id; return el('li', {}, b); }));
-  for (const b of $('reel').querySelectorAll('button')) { b.setAttribute('aria-pressed', b.dataset.id === cur); b.classList.toggle('off', !!film?.off.has(b.dataset.id)); b.disabled = busy; }
+  if (!$('reel').children.length) $('reel').append(...SCENES.map(s => { const b = el('button', { type: 'button', onclick: () => pick(s.id) }, el('canvas', { width: SMALL.w, height: SMALL.h, oncontextrestored: () => { if (film?.ready && !mending) { thumbs([s.id]); if (!playing && !intro) show(pos); } } }), el('i'), el('span'), el('small', { textContent: `사진 ${s.slots}${FIELDS[s.id].length ? ` · 글 ${FIELDS[s.id].length}` : ''}` })); b.dataset.id = s.id; return el('li', {}, b); }));
+  for (const b of $('reel').querySelectorAll('button')) { b.setAttribute('aria-pressed', b.dataset.id === cur); b.classList.toggle('off', !!film?.off.has(b.dataset.id)); b.disabled = busy; b.querySelector('span').textContent = title(scene(b.dataset.id)); }
   const r = $('reel'), b = r.querySelector('[aria-pressed=true]'); if (b && r.scrollWidth > r.clientWidth) r.scrollTo({ left: b.parentNode.offsetLeft - r.offsetLeft - (r.clientWidth - b.offsetWidth) / 2, behavior: calm ? 'auto' : 'smooth' }); // 좁은 화면에서도 지금 장면이 보인다
 }
 // 재생 바와 필름 줄에 지금 위치를 표시한다
@@ -186,7 +209,7 @@ function marks() { // 멈춘 화면 위에 바꿀 수 있는 자리를 그린다
   const g = $('spots'), on = !!film?.ready && !playing && !live && !busy && !intro; spot = null; if (!on) { g.replaceChildren(); $('tip').hidden = true; return; }
   const l = here(), W = VIEW.w, H = VIEW.h, k = W / ($('stage').clientWidth || W), had = g.contains(document.activeElement) && document.activeElement.dataset.name;
   g.replaceChildren(...film.spots(l.id, l.t).map(q => ({ ...q, b: box(q.pts) })).filter(q => q.b.seen > .12 && q.b.area > .0012).sort((a, b) => !!a.key - !!b.key).map((q, i, all) => { // 글자 자리는 사진에 덮이지 않게 맨 위에 둔다
-    const name = q.key ? LABEL[q.key][0] : `사진 ${q.slot + 1}`, sel = picked(q), { x0, x1, y0, y1 } = q.b, r = 15 * k, cx = q.key ? Math.min(x1 * W, W - r) : (x0 + x1) * W / 2, cy = q.key ? Math.max(y0 * H, r) : (y0 + y1) * H / 2; if (sel) spot = q.b; const c = TALL && !q.key ? open(q, all.slice(i + 1).filter(o => !o.key)) : 0;
+    const name = q.key ? label(q.key)[0] : `사진 ${q.slot + 1}`, sel = picked(q), { x0, x1, y0, y1 } = q.b, r = 15 * k, cx = q.key ? Math.min(x1 * W, W - r) : (x0 + x1) * W / 2, cy = q.key ? Math.max(y0 * H, r) : (y0 + y1) * H / 2; if (sel) spot = q.b; const c = TALL && !q.key ? open(q, all.slice(i + 1).filter(o => !o.key)) : 0;
     const e = svg('g', { role: 'button', tabindex: 0, class: (q.key ? 'text' : 'photo') + (sel ? ' on' : ''), 'aria-label': name + ' 바꾸기' }, svg('title'), svg('polygon', { points: q.pts.map(p => `${p[0] * W},${p[1] * H}`).join(' ') }), svg('g', { class: 'badge', transform: `translate(${c ? c[0] * W : cx} ${c ? c[1] * H : cy}) scale(${k})` }, svg('circle', { r: 15 }), svg('path', { d: ICON[q.key ? 'text' : 'photo'], transform: 'translate(-9 -9) scale(.75)' })));
     e.firstChild.textContent = name + ' 바꾸기'; e.dataset.name = q.key || q.slot; if (q.key) e.dataset.key = q.key; else e.dataset.slot = q.slot;
     e.onclick = ev => { ev.stopPropagation(); if (!moved) select(q.key ? { key: q.key } : { slot: q.slot }); }; e.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); e.onclick(ev); } };
@@ -216,7 +239,7 @@ function tip() {
 $('tipClose').onclick = close; new ResizeObserver(() => marks()).observe($('stage'));
 
 // ---------- 음악 ----------
-const tracks = {}, done = new Set(); let mixed = null, ver = 0, later = 0; const track = synth => tracks[synth] ??= renderAudio({ synth }).then(b => { done.add(synth); return b; }), stale = () => { mixed = null; ver++; };
+let tracks = {}, mixed = null, ver = 0, later = 0; const track = synth => { const all = tracks, a = all[synth] ??= { made: renderAudio({ synth, score: theme.score }).then(b => { a.done = true; return b; }) }; return a.made; }, stale = () => { mixed = null; ver++; }; // 컨셉을 바꾸면 앞 컨셉의 곡은 버린다
 async function sound() { while (!mixed) { const v = ver, src = await track(!music); if (v === ver) mixed = mixdown(src, film.active, music); } return mixed; }
 async function setMusic(src, name, o = {}) { const buffer = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await (await fetch(src)).arrayBuffer()); music = { name, src, buffer, key: o.key ?? uid(), start: o.start ?? 0, vol: o.vol ?? .8, sfx: o.sfx ?? .7, wave: peaks(buffer, 400) }; stale(); jam(); }
 async function useSong(f) {
@@ -251,7 +274,7 @@ async function play() {
   if (busy || playing || starting || !film?.ready) return; starting = true;
   try {
     await flush(); actx ??= new AudioContext({ sampleRate: 48000 }); await actx.resume();
-    if (!mixed) { const slowly = !done.has(!music); if (slowly) { lock(true); wait('음악을 연주하고 있어요', .5, true); await new Promise(r => setTimeout(r, 30)); } try { await sound(); } finally { if (slowly) { wait(null); lock(false); } } }
+    if (!mixed) { const slowly = !tracks[!music]?.done; if (slowly) { lock(true); wait('음악을 연주하고 있어요', .5, true); await new Promise(r => setTimeout(r, 30)); } try { await sound(); } finally { if (slowly) { wait(null); lock(false); } } }
   } finally { starting = false; }
   if (at) { const s = film.active.find(x => x.id === at.id); if (s && pos > 0) pos = s.at; at = null; } // 장면을 고르고 재생하면 그 장면의 처음부터
   slot = -1; key = ''; tipOn = false; if (pos >= film.duration - .1) pos = 0; node = actx.createBufferSource(); node.buffer = mixed; node.connect(actx.destination); startAt = actx.currentTime + .06 - pos; node.start(actx.currentTime + .06, pos); playing = true; clearTimeout(fine); lastFrame = -1; face(); marks(); panel();
@@ -283,7 +306,7 @@ addEventListener('keydown', e => {
 }, true);
 
 // ---------- 저장 ----------
-function lock(on) { busy = on; for (const id of ['add', 'folder', 'song', 'unsong', 'show', 'mp4', 'size', ...(TALL ? [] : ['ppt']), 'html', 'seek', 'big', 'full', 'from', 'vol', 'sfx']) $(id).disabled = on && !(id === 'html' && stuck && !job); panel(); reel(); marks(); }
+function lock(on) { busy = on; for (const id of ['look', 'make', 'watch', 'add', 'folder', 'song', 'unsong', 'show', 'mp4', 'size', ...(TALL ? [] : ['ppt']), 'html', 'seek', 'big', 'full', 'from', 'vol', 'sfx']) $(id).disabled = on && !(id === 'html' && stuck && !job); panel(); reel(); marks(); }
 // 저장이 안 된 까닭에 맞춰 바로 해 볼 수 있는 일을 알려 준다. 편집한 내용은 저장과 상관없이 그대로다
 function whyNot(e) {
   const small = $('size').value === '720', less = small ? '' : 'MP4 화질을 720p로 바꿔 다시 저장해 보세요. ', keep = ' 편집한 내용은 그대로 있어요.';
@@ -297,7 +320,7 @@ function whyNot(e) {
 // 저장 창이 있는 브라우저에서는 위치를 고르고 끝까지 쓴 것을 확인한다. 없으면 다운로드를 요청할 뿐 결과는 알 수 없다
 const KIND = { mp4: ['MP4 영상', 'video/mp4'], pptx: ['PowerPoint 문서', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'], html: ['HTML 파일', 'text/html'] }, SAME = ' 편집한 내용은 그대로 있어요.';
 const offer = (...list) => { if (stuck) list.push(...(list.length ? [] : [['HTML 저장', () => $('html').onclick()]]), ['이번만 보관하고 새로고침', onceMore]); $('acts').hidden = !list.length; $('acts').replaceChildren(...list.map(([textContent, onclick], i) => el('button', { type: 'button', className: i ? 'btn' : 'btn main', textContent, onclick }))); };
-const fileName = ext => `연말필름${TALL ? '_세로' : ''}${T.name.trim() ? '_' + T.name.trim().replace(/[\\/:*?"<>|]/g, '') : ''}.${ext}`;
+const fileName = ext => `연말필름${TALL ? '_세로' : ''}${theme.id === 'film' ? '' : '_' + LIST.find(x => x.id === theme.id).name}${T.name.trim() ? '_' + T.name.trim().replace(/[\\/:*?"<>|]/g, '') : ''}.${ext}`;
 async function place(ext) { // 고른 위치, 고르지 않았으면 false, 저장 창을 쓸 수 없으면 null
   if (typeof showSaveFilePicker !== 'function') return null;
   try { return await showSaveFilePicker({ id: 'year-end-film', suggestedName: fileName(ext), types: [{ description: KIND[ext][0], accept: { [KIND[ext][1]]: ['.' + ext] } }] }); } catch (e) { if (e.name === 'AbortError') return false; console.warn('저장 창을 쓸 수 없음', e); return null; }
@@ -339,7 +362,7 @@ $('mp4').onclick = () => saving('mp4', async (signal, onProgress, onStatus) => {
 if (!TALL) $('ppt').onclick = () => saving('pptx', (signal, onProgress) => exportPptx(film, { signal, onProgress, title: `${T.name} 연말 필름` }));
 // 지금 작업의 글과 배치. 사진과 음악 내용은 key로 따로 찾는다
 function snap() {
-  const idx = p => photos.indexOf(p); return { text: { ...T }, off: [...film?.off ?? []], music: music && (({ name, start, vol, sfx, key }) => ({ name, start, vol, sfx, key }))(music), pins: Object.fromEntries(Object.entries(pins).map(([k, o]) => [k, Object.fromEntries(Object.entries(o).map(([i, p]) => [i, idx(p)]))])), photos: photos.map(p => ({ ...(p.code ? { code: p.code } : { key: p.key }), fx: p.fx, fy: p.fy, mine: p.mine, solo: p.solo })) };
+  const idx = p => photos.indexOf(p); return { theme: theme.id, text: { ...T }, off: [...film?.off ?? []], music: music && (({ name, start, vol, sfx, key }) => ({ name, start, vol, sfx, key }))(music), pins: Object.fromEntries(Object.entries(pins).map(([k, o]) => [k, Object.fromEntries(Object.entries(o).map(([i, p]) => [i, idx(p)]))])), photos: photos.map(p => ({ ...(p.code ? { code: p.code } : { key: p.key }), fx: p.fx, fy: p.fy, mine: p.mine, solo: p.solo })) };
 }
 const dataURL = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(b); });
 $('html').onclick = () => saving('html', async () => { // 지금 내용이 담긴 HTML 한 파일
@@ -396,8 +419,8 @@ async function fill(d, tell) { // 저장된 HTML이나 보관한 작업에서 �
 async function resume(w) {
   if (busy || !film?.ready) return; lock(true); loading = true; wait('보관한 작업을 열고 있어요', 0); let ok = false;
   try {
-    const s = await store.load(w.id); if (!s) throw new Error('gone'); await fill(s, k => wait('보관한 작업을 열고 있어요', k * .5)); Object.assign(T, s.text); $('fields').dataset.for = '';
-    await film.load({ data: data(), list: id => lists[id] }, k => wait('필름을 현상하고 있어요', .5 + k * .5)); thumbs(SCENES.map(x => x.id)); if (s.music) await setMusic(s.music.bytes, s.music.name, s.music); else { music = null; stale(); jam(); } rev++; ok = true;
+    const s = await store.load(w.id); if (!s) throw new Error('gone'); await fill(s, k => wait('보관한 작업을 열고 있어요', k * .5)); Object.assign(T, s.text);
+    wear(known(s.theme)); await film.use(theme, { data: data(), list: id => lists[id] }, k => wait('장면을 만들고 있어요', .5 + k * .5)); thumbs(SCENES.map(x => x.id)); if (s.music) await setMusic(s.music.bytes, s.music.name, s.music); else { music = null; stale(); jam(); } rev++; ok = true;
   } catch (e) { console.error(e); $('lead').textContent = '보관한 작업을 열지 못했어요. 새로고침해서 다시 눌러 주세요.'; }
   loading = false; wait(null); lock(false); if (!ok) return; cur = film.active.find(x => x.id === 'title')?.id ?? film.active[0].id; note('보관한 작업을 그대로 열었어요. 이어서 고칠 수 있어요.'); enter();
   try { if (safe.on) await stash(); if (!safe.on || safe.at) await store.drop(w.id); await survey(); } catch (e) { console.error(e); face2({ say: cantKeep(e), bad: true }); } // 새 사본을 다 쓴 뒤에 이전 사본을 지운다
@@ -433,8 +456,8 @@ $('retry').onclick = () => { leaving = true; location.reload(); };
 (async () => {
   lock(true);
   try {
-    film = new Film($('view')); await fill(deck, k => wait('필름을 꺼내고 있어요', k * .4));
-    reel(); await film.load({ data: data(), list: id => lists[id] }, k => wait('필름을 현상하고 있어요', .4 + k * .6));
+    wear(theme.id); film = new Film($('view'), theme); await fill(deck, k => wait('사진을 꺼내고 있어요', k * .4));
+    reel(); await film.load({ data: data(), list: id => lists[id] }, k => wait('장면을 만들고 있어요', .4 + k * .6));
     thumbs(SCENES.map(s => s.id)); if (deck.music) await setMusic(deck.music.src, deck.music.name, deck.music); else jam(); wait(null); lock(false); cur = film.active.find(s => s.id === 'title')?.id ?? film.active[0].id; panel(); reel(); await survey().then(shelf).catch(e => { console.warn(e); face2({ ok: false }); }); loading = false; overture(); note('화면에서 사진이나 글자를 누르면 바로 바꿀 수 있어요. 사진, 사진 폴더, 음악 파일은 끌어다 놓아도 돼요.'); document.documentElement.dataset.ready = 1;
     sound().catch(e => console.error(e)); // 음악은 화면을 보는 동안 만들어 둔다
   } catch (e) { console.error(e); await dead(); }

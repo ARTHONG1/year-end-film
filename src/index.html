@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>연말 필름{{| 세로}}</title>
-<meta name="description" content="사진을 넣으면 한 해를 돌아보는 {{1분짜리|55초짜리 세로}} 영상이 됩니다. {{MP4와 PPT로|MP4로}} 저장할 수 있고, 사진은 이 기기 밖으로 나가지 않아요.">
+<meta name="description" content="사진을 넣으면 한 해를 돌아보는 {{1분짜리|55초짜리 세로}} 영상이 됩니다. 다섯 가지 컨셉 가운데 고르고 {{MP4와 PPT로|MP4로}} 저장할 수 있어요. 사진은 이 기기 밖으로 나가지 않아요.">
 <meta property="og:title" content="연말 필름{{| 세로}}">
-<meta property="og:description" content="사진을 넣으면 한 해를 돌아보는 {{1분짜리|55초짜리 세로}} 영상이 됩니다. {{MP4와 PPT로|MP4로}} 저장할 수 있고, 사진은 이 기기 밖으로 나가지 않아요.">
+<meta property="og:description" content="사진을 넣으면 한 해를 돌아보는 {{1분짜리|55초짜리 세로}} 영상이 됩니다. 다섯 가지 컨셉 가운데 고르고 {{MP4와 PPT로|MP4로}} 저장할 수 있어요. 사진은 이 기기 밖으로 나가지 않아요.">
 <!-- 사용한 라이브러리의 라이선스: https://arthong1.github.io/year-end-film/licenses.txt -->
 <link rel="icon" href="data:,">
 
@@ -40,20 +40,35 @@ body:has(#stage.hero) { overflow: hidden; }
 #stage.hero { position: fixed; inset: 0; z-index: 9; border-radius: 0; aspect-ratio: auto; cursor: default; }
 #stage.hero #view { object-fit: cover; opacity: 0; }
 #stage.lit #view { opacity: 1; transition: opacity 1.6s; }
-#intro { position: absolute; inset: 0; display: grid; align-content: end; justify-items: start; gap: 20px; padding: clamp(24px, 6vw, 88px); background: radial-gradient(120% 110% at 0 100%, #0f0805f2 0, #0f0805b8 38%, #0f080500 72%); }
+#intro { position: absolute; inset: 0; display: grid; align-content: safe end; justify-items: start; gap: 20px; overflow: auto; padding: clamp(24px, 6vw, 88px); background: radial-gradient(120% 110% at 0 100%, #0f0805f2 0, #0f0805b8 38%, #0f080500 72%); }
 #stage #sign { width: min(100%, 760px, 92vh); height: auto; margin-left: -10px; }
 #intro p { max-width: 34em; font-size: 18px; text-shadow: 0 1px 12px #0f0805; }
 #intro .row { min-height: 52px; }
 #intro .btn { font-size: 18px; padding: 11px 24px; min-height: 52px; }
 #intro .btn:not(.main) { background: #1e1712d9; border-color: #f6ead673; }
-#stage.lit #intro p, #stage.lit #intro .row { animation: rise .8s both; }
+#stage.lit #intro p, #stage.lit #intro .themes, #stage.lit #intro .row { animation: rise .8s both; }
 #stage.lit #intro .row { animation-delay: .12s; }
 #stage:not(.lit) #intro > :not(#sign) { visibility: hidden; }
 #stage.hero #wait { inset: auto 0 0; background: none; justify-items: start; place-content: start; padding: clamp(24px, 6vw, 88px); text-align: left; }
+/* 컨셉 카드 */
+.themes { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.themes button { display: grid; align-content: start; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; text-align: left; border-radius: 8px; }
+.themes canvas, #stage .themes canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; border-radius: 8px; box-shadow: 0 0 0 1px #f6ead640; transition: box-shadow .15s, filter .15s; }
+.themes button:hover canvas { filter: brightness(1.12); }
+.themes button[aria-pressed=true] canvas { box-shadow: 0 0 0 3px var(--amber); }
+.themes i { display: block; height: 3px; margin: 6px 0 2px; border-radius: 2px; background: var(--amber); transform: scaleX(0); transform-origin: left; }
+.themes span { font-weight: 600; }
+.themes button[aria-pressed=true] span { color: var(--amber); }
+.themes small { font-size: 14px; color: var(--dim); }
+#intro .themes { width: min(100%, 760px); text-shadow: 0 1px 12px #0f0805; }
+#looks { width: min(1080px, calc(100vw - 32px)); }
+#looks .themes { margin: 18px 0 20px; }
+#stage.turn #view { opacity: 0; transition: opacity .3s; }
+#intro .btn:disabled { opacity: 1; color: #f6ead699; background: #1e1712d9; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
 .enter #stage { view-transition-name: stage; }
 ::view-transition-group(stage) { animation-duration: .7s; animation-timing-function: cubic-bezier(.3, 0, .1, 1); }
-@media (prefers-reduced-motion: reduce) { .btn, #reel canvas { transition: none; } .btn:active:not(:disabled) { transform: none; } #stage.lit #view { transition: none; } #stage.lit #intro p, #stage.lit #intro .row { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .btn, #reel canvas, .themes canvas, #stage.turn #view { transition: none; } .btn:active:not(:disabled) { transform: none; } #stage.lit #view { transition: none; } #stage.lit #intro p, #stage.lit #intro .themes, #stage.lit #intro .row { animation: none; } }
 
 /* 멈춘 화면에서 바꿀 수 있는 자리 */
 #spots { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -148,10 +163,11 @@ dialog .row { justify-content: flex-end; }
 #fields input, #fields textarea, #tipText input, #tipText textarea { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; min-height: 44px; }
 #fields textarea, #tipText textarea { font-size: 17px; line-height: 1.6; min-height: 190px; resize: vertical; }
 #tipText textarea { min-height: 150px; }
+@media (max-width: 700px) { #looks .themes { grid-template-columns: repeat(2, minmax(0, 1fr)); } #intro .themes { display: flex; width: calc(100% + 2 * clamp(24px, 6vw, 88px)); margin: 0 calc(-1 * clamp(24px, 6vw, 88px)); padding: 4px clamp(24px, 6vw, 88px); overflow-x: auto; scrollbar-width: none; } #intro .themes li { flex: 0 0 112px; } }
 /* 좁은 화면에서는 고치는 동안 영상이 위에 붙어 있다 */
 @media (max-width: 980px) { .app { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 14px 14px 32px; } .left { display: contents; } .saves { padding-left: 0; margin-left: 0; border-left: 0; } .bar, #note, #acts, #safe, #sound { margin: 0; } h1 { width: 100%; } }
 @media (max-width: 980px) and (min-height: 600px) { #screen { position: sticky; top: 0; z-index: 4; } }
-@media (max-height: 480px) { #intro { gap: 10px; padding: 20px 28px; } #stage #sign { width: min(60%, 92vh); } #intro p { font-size: 16px; } }
+@media (max-height: 480px) { #intro { gap: 10px; padding: 20px 28px; } #stage #sign { width: min(60%, 92vh); } #intro p { font-size: 16px; } #intro .themes { width: min(100%, 460px); gap: 8px; } #intro .themes span { font-size: 14px; } }
 @media (max-width: 700px) { #tip { position: static; width: auto; border-radius: 0 0 8px 8px; } }
 {{|
 /* 세로판: 영상을 왼쪽에 세워 두고, 재생과 필름 줄은 그 옆에 놓는다 */
@@ -186,6 +202,7 @@ dialog .row { justify-content: flex-end; }
 <main class="app">
   <header>
     <h1><canvas id="logo" role="img" aria-label="연말 필름"></canvas></h1>
+    <button class="btn" id="look" type="button" aria-haspopup="dialog">컨셉</button>
     <button class="btn" id="add" type="button">사진 한꺼번에 넣기</button>
     <button class="btn" id="folder" type="button">사진 폴더 넣기</button>
     <button class="btn" id="song" type="button">내 음악 넣기</button>
@@ -203,7 +220,8 @@ dialog .row { justify-content: flex-end; }
       <svg id="spots" viewBox="0 0 {{1600 900|900 1600}}"></svg>
       <div id="intro">
         <canvas id="sign" width="1520" height="520" role="img" aria-label="연말 필름"></canvas>
-        <p id="lead">사진을 넣으면 한 해를 돌아보는 {{1분짜리|55초짜리 세로}} 영상이 됩니다. {{MP4와 PPT로|MP4로}} 저장할 수 있고, 사진은 이 기기 밖으로 나가지 않아요.</p>
+        <p id="lead">사진을 넣으면 한 해를 돌아보는 {{1분짜리|55초짜리 세로}} 영상이 됩니다. 다섯 가지 컨셉 가운데 고르고 {{MP4와 PPT로|MP4로}} 저장할 수 있어요. 사진은 이 기기 밖으로 나가지 않아요.</p>
+        <ul id="themes" class="themes" aria-label="컨셉 고르기"></ul>
         <ul id="kept" aria-label="보관한 작업" hidden></ul>
         <div class="row"><button class="btn main" id="make" type="button">내 사진으로 만들기</button><button class="btn" id="watch" type="button">예시 영상 보기</button><a class="btn" id="other" href="../">가로·세로 다시 고르기</a></div>
       </div>
@@ -253,6 +271,12 @@ dialog .row { justify-content: flex-end; }
   </aside>
 </main>
 <div id="ghost" hidden></div>
+<dialog id="looks" aria-labelledby="looksName">
+  <h2 id="looksName">어떤 컨셉으로 만들까요?</h2>
+  <p class="hint">언제든 바꿀 수 있어요. 넣은 사진과 글, 음악은 그대로 남아요.</p>
+  <ul id="themes2" class="themes"></ul>
+  <div class="row"><button class="btn" id="looksNo" type="button">닫기</button></div>
+</dialog>
 <dialog id="ask" aria-labelledby="askName">
   <h2 id="askName">작업을 이 브라우저에 보관할까요?</h2>
   <dl>

@@ -1,3 +1,4 @@
+import { wrap } from './themes/kit.js';
 import * as THREE from 'three';
 import { mk, tex, rng, TAU, BEAT, clamp, lerp, sm, lin, outCubic, outExpo, inOut, outBack, coverUV, drawCover, F, spaced, spacedL, fitFont, band } from './util.js';
 import { script } from './glyph.js';
@@ -168,8 +169,8 @@ function line(ctx) {
 function letter(ctx) {
   const { scene, cam } = base(ctx, { clear: '#100805', envK: .3 }); table(scene); P.sunLight(scene, { pos: [-46, 56, -22], k: 3.9, angle: .42 });
   const W = 1160, H = 1400, PW = 17.4, PH = PW * H / W, OZ = 5.6, GAP = 420, TW = 950, M = 104, AREA = 850, [cv, g] = mk(W, H), [bg, b] = mk(W, H), r = rng(5); b.fillStyle = '#f7eedb'; b.fillRect(0, 0, W, H); for (let i = 0; i < 3400; i++) { b.fillStyle = `rgba(130,95,50,${r() * .05})`; b.fillRect(r() * W, r() * H, r() * 5, 1.5); }
-  const { message, name, from } = ctx.data, wrap = z => { g.font = F.pen(z); const out = []; for (const para of message.split('\n')) { let l = ''; for (const w of para.split(/(\s+)/)) { if (g.measureText(l + w).width <= TW) { l += w; continue; } if (l.trim()) out.push(l.trim()); l = ''; for (const ch of w.trim()) { if (g.measureText(l + ch).width > TW) { out.push(l); l = ''; } l += ch; } } out.push(l.trim()); } return out; };
-  let z = 108, lines = wrap(z); while (lines.length * z * 1.3 > AREA && z > 26) { z *= .95; lines = wrap(z); } const gap = z * 1.3, y0 = 345 + Math.max(0, (AREA - lines.length * gap) * .35);
+  const { message, name, from } = ctx.data, { z, lines } = wrap(g, message, F.pen, 108, TW, AREA, 1.3, 26, .95);
+  const gap = z * 1.3, y0 = 345 + Math.max(0, (AREA - lines.length * gap) * .35);
   b.strokeStyle = 'rgba(120,80,40,.2)'; b.lineWidth = 2; for (let y = y0 + z * .28; y < 1310; y += gap) { b.beginPath(); b.moveTo(84, y); b.lineTo(W - 84, y); b.stroke(); }
   const to = name ? `${name}에게` : '올해의 우리에게', rows = [{ s: to, x: M, y: 195, z: 104 }, ...lines.map((s, i) => ({ s, x: M, y: y0 + i * gap, z })), ...(from ? [{ s: `${from} 씀`, x: 0, y: 1300, z: 88 }] : [])].filter(o => o.s); let tot = 0;
   rows.forEach((o, i) => { let q = o.z; g.font = F.pen(q); while (g.measureText(o.s).width > W - 190 && q > 24) { q *= .94; g.font = F.pen(q); } o.z = q; o.w = g.measureText(o.s).width; if (!o.x) o.x = W - M - o.w; o.sc = script(g, o.s, q); o.len = o.sc.total * q; o.a = tot; tot += o.len + (i < rows.length - 1 ? GAP : 0); });

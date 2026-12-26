@@ -2,15 +2,23 @@
 
 **열기: https://arthong1.github.io/year-end-film/**
 
-올해 찍은 사진과 글을 넣으면 필름 카메라 느낌의 연말 추억 영상이 됩니다. 탁상달력이 1월부터 12월까지 넘어가고, 마지막에는 3·2·1을 센 뒤 불꽃이 새해 숫자를 씁니다. 첫 화면에서 가로와 세로 중 하나를 고릅니다.
+첫 화면에서 컨셉과 가로·세로를 고른 뒤 **예시 영상 보기**로 먼저 재생하거나 **내 사진으로 만들기**로 편집을 시작합니다. 편집 중에도 컨셉을 바꿀 수 있습니다. 사진, 글, 직접 넣은 음악은 그대로 두고 아홉 장면의 연출과 기본 음악·효과음이 바뀝니다.
+
+| 컨셉 | 연출 | 바로 열기 |
+|---|---|---|
+| 필름 카메라 | 필름과 암실, 달력과 새해 불꽃 | [가로](https://arthong1.github.io/year-end-film/wide/#film) · [세로](https://arthong1.github.io/year-end-film/tall/#film) |
+| 칠판 | 분필로 그리는 교실의 추억 | [가로](https://arthong1.github.io/year-end-film/wide/#chalk) · [세로](https://arthong1.github.io/year-end-film/tall/#chalk) |
+| 팝업북 | 책장을 따라 펼쳐지는 종이 무대 | [가로](https://arthong1.github.io/year-end-film/wide/#popup) · [세로](https://arthong1.github.io/year-end-film/tall/#popup) |
+| 밤기차 | 눈 내리는 차창, 역 표지판과 새해 일출 | [가로](https://arthong1.github.io/year-end-film/wide/#train) · [세로](https://arthong1.github.io/year-end-film/tall/#train) |
+| 우주여행 | 사진과 별을 따라가는 우주 비행 | [가로](https://arthong1.github.io/year-end-film/wide/#space) · [세로](https://arthong1.github.io/year-end-film/tall/#space) |
 
 | | 화면 | 길이 | 저장 |
 |---|---|---|---|
-| [가로](https://arthong1.github.io/year-end-film/wide/) | 1920×1080, 컴퓨터와 TV | 1분 7초 | MP4, PPT, HTML |
+| [가로](https://arthong1.github.io/year-end-film/wide/) | 1920×1080, 컴퓨터와 TV | 1분 7.5초 | MP4, PPT, HTML |
 | [세로](https://arthong1.github.io/year-end-film/tall/) | 1080×1920, 휴대폰과 쇼츠 | 55초 | MP4, HTML |
 
 - 이름, 날짜, 편지, 사진 밑 글을 바꿀 수 있습니다. 달력과 불꽃의 연도는 날짜를 따라갑니다.
-- 장면, 예시 그림, 글자, 소리를 모두 코드로 만듭니다. 사진·글꼴·소리 파일이 들어 있지 않습니다. 끝 곡은 전통 민요 〈올드 랭 사인〉을 코드로 연주한 것입니다.
+- 장면, 예시 그림, 글자, 소리를 모두 코드로 만듭니다. 사진·글꼴·소리 파일이 들어 있지 않습니다. 필름 카메라의 끝 곡은 전통 민요 〈올드 랭 사인〉을 코드로 연주한 것입니다.
 - 사진은 여러 장을 고르거나 폴더째 넣을 수 있습니다. 폴더는 하위 폴더까지 찾아 이름순으로 넣고, 모두 60장까지 들어갑니다.
 - 사진과 음악은 브라우저 안에서만 처리합니다. 서버로 보내지 않습니다.
 - PC의 최신 크롬을 권합니다.
@@ -24,12 +32,21 @@ npm run build
 
 `src/`를 고치고 빌드하면 아래 파일이 새로 만들어집니다.
 
-- `index.html`: 가로·세로를 고르는 첫 화면
+- `index.html`: 컨셉과 가로·세로를 고르는 첫 화면
 - `wide/index.html`과 `연말필름.html`: 가로판(같은 파일)
 - `tall/index.html`과 `연말필름_세로.html`: 세로판(같은 파일)
 - `licenses.txt`
 
-두 판은 소스를 함께 쓰고, 빌드할 때 `TALL` 값으로 갈라집니다. 장면은 가로가 `src/scenes.js`, 세로가 `src/scenes-tall.js`이고 밤하늘·눈·불꽃은 `src/sky.js`에 있습니다. 검사 도구는 기본으로 가로판을 보고, `FILE=연말필름_세로.html`을 붙이면 세로판을 봅니다.
+두 판은 소스를 함께 쓰고, 빌드할 때 `TALL` 값으로 갈라집니다. 컨셉별 장면, 미리보기, 음악은 `src/themes/`에 있습니다. 필름 카메라 장면은 가로가 `src/scenes.js`, 세로가 `src/scenes-tall.js`이고 밤하늘·눈·불꽃은 `src/sky.js`에 있습니다. 검사 도구는 기본으로 가로판을 보고, `FILE=연말필름_세로.html`을 붙이면 세로판을 봅니다.
+
+## 확인하기
+
+`npm run dev`로 로컬 서버를 켜고 http://127.0.0.1:5183/ 에서 확인합니다. 아래 자동 검사는 `tools/pw.mjs`에 지정된 Playwright와 Chrome이 있는 개발 환경에서 실행합니다.
+
+- `node tools/choose-check.mjs`: 첫 화면, 기기 크기별 배치, 키보드, 주소 이동
+- `node tools/scene-check.mjs`: 두 화면 비율의 장면 및 사진 선택 위치
+- `node tools/theme-check.mjs intro leak`: 컨셉 전환, 재생, 반복 전환 시 그래픽 자원 검사
+- `node tools/theme-check.mjs files`: 720p MP4와 가로판 PPTX 저장 검사. 세로판은 `FILE=연말필름_세로.html node tools/theme-check.mjs files`로 검사합니다.
 
 [졸업 필름](https://github.com/ARTHONG1/graduation-film)에서 갈라져 나왔지만 서로 독립된 프로젝트입니다. 한쪽을 고쳐도 다른 쪽은 바뀌지 않습니다.
 

@@ -54,8 +54,28 @@ void main(){ vec2 d = (sun-vUv)*.94/44., p = vUv + d*hash(gl_FragCoord.xy+seed);
  gl_FragColor = vec4(s/44., 1.); }`;
 // 필름 에뮬레이션: 할레이션, 색분산, 입자, 먼지, 스크래치, 빛샘, 게이트 흔들림
 const FINAL = `varying vec2 vUv; uniform sampler2D tCol, tBloom, tHal, tText, tRay;
-uniform float time, frame, exposure, bloom, hal, leak, leakSeed, burn, flash, fade, grain, dust, sat, warm, vig, ca, textOn, scale, rays, flare; uniform vec2 weave, sun; uniform vec3 tint;
+uniform float time, frame, exposure, bloom, hal, leak, leakSeed, burn, flash, fade, grain, dust, sat, warm, vig, ca, textOn, scale, rays, flare, wipe, wipeKind; uniform vec2 weave, sun; uniform vec3 tint;
 ${HASH}
+// 장면을 덮었다가 걷는 전환. wipe 0→1은 덮기, 1→2는 걷기. 쓰지 않을 때는 건너뛴다
+vec3 cover(vec3 col, vec2 q){
+  bool on = wipe < 1.; float k = on ? wipe : wipe-1., amt = on ? wipe : 2.-wipe, live = smoothstep(0.,.08,k)*(1.-smoothstep(.86,1.,k)), n = fbm(q*vec2(3.,11.));
+  if(wipeKind < 1.5){ // 칠판지우개가 쓸고 지나간다
+    float x = vUv.x+.1*sin(vUv.y*9.42)+(n-.5)*.16, e = k*1.5-.2-x, c = smoothstep(0.,.1,e); if(!on) c = 1.-c;
+    vec3 b = vec3(.085,.17,.135)*(.8+.45*fbm(q*2.3))+vec3(.62,.66,.6)*pow(vn(q*vec2(2.2,64.)+n*3.),3.)*.3;
+    return mix(col, b, c)+exp(-abs(e)*15.)*live*vec3(.86,.88,.83)*(.25+.75*vn(q*110.))*.75; }
+  if(wipeKind < 2.5){ // 종이 한 장이 넘어간다
+    float bend = .09*sin(vUv.y*2.6+.5), x = vUv.x+bend, ed = mix(1.2,-.12,k), d = on ? x-ed : ed-x, c = smoothstep(0.,.003,d);
+    vec3 p = vec3(.955,.915,.835)*(.95+.07*fbm(q*7.))*(.93+.05*vn(q*180.)); p *= mix(.66, 1., smoothstep(0.,.3,d)); p += .16*exp(-pow((d-.055)*26.,2.));
+    return mix(col*(1.-.5*exp(-max(-d,0.)*11.)*live), p, c); }
+  if(wipeKind < 3.5){ // 기차가 터널을 지난다
+    float c = smoothstep(0.,.22,k*1.5-.25-(1.-vUv.x)); if(!on) c = 1.-c;
+    float row = floor(q.y*9.), s = pow(vn(vec2(q.x*.9+time*17.+row*7.3, row*3.1)), 7.)*smoothstep(.5,.0,abs(fract(q.y*9.)-.5))*step(.52,hash(vec2(row,3.7)));
+    vec3 t = vec3(.012,.013,.02)+vec3(.05,.045,.05)*vn(vec2(q.x*.5+time*24., q.y*30.))+vec3(2.2,1.25,.45)*s;
+    return mix(col, t, c); }
+  vec2 v = vUv-.5; v.x *= ${TALL ? '.5625' : '1.7778'}; float r = length(v), a = atan(v.y, v.x), s = 0.; // 별빛이 길게 늘어나며 건너뛴다
+  for(int i=0;i<3;i++){ float f = float(i), m = 46.+f*37., id = floor(a/6.2832*m), h = hash(vec2(id+m,f)), z = fract(h*7.+time*(1.1+h)); float l = smoothstep(.5,.05,abs(fract(a/6.2832*m)-.5)); s += l*step(.45,h)*smoothstep(z*.9-.42*amt,z*.9,r)*(1.-smoothstep(z*.9,z*.9+.015,r))*smoothstep(.02,.2,r); }
+  vec3 w = vec3(.012,.018,.06)+mix(vec3(.4,.62,1.),vec3(1.,.92,1.),hash(vec2(floor(a*30.),2.)))*s*1.1+vec3(.75,.86,1.)*exp(-r*mix(16.,3.,amt*amt))*amt;
+  return mix(col, w, smoothstep(.25,.85,amt))+vec3(.55,.66,1.)*s*amt*.5; }
 float speck(vec2 p, float s){ float r = 0.; for(int i=0;i<4;i++){ float k = float(i)+s*7.13; vec2 c = ${TALL ? 'vec2(hash(vec2(k,1.3)), hash(vec2(k,4.7))*1.78)' : 'vec2(hash(vec2(k,1.3))*1.78, hash(vec2(k,4.7)))'}; float on = step(.55, hash(vec2(k,9.1))); vec2 d = p-c; float a = hash(vec2(k,2.2))*6.28;
   d = mat2(cos(a),-sin(a),sin(a),cos(a))*d; d.y += sin(d.x*40.+k)*.004; float L = hash(vec2(k,3.3)); float sz = .0008+.002*hash(vec2(k,5.5));
   r += on*(1.-smoothstep(sz*.5, sz, length(d*vec2(L>.75?.09:.8,1.)))); } return r; }
@@ -86,6 +106,7 @@ void main(){
   l = dot(col, vec3(.2126,.7152,.0722));
   col += warm*mix(vec3(-.018,.004,.026), vec3(.035,.012,-.045), smoothstep(.1,.85,l));
   col = col*.955 + vec3(.026,.021,.027);
+  if(wipe > 0.) col = cover(col, q);
   vec2 g = gl_FragCoord.xy/scale; float fr = mod(frame, 997.);
   vec3 n = vec3(vn(g*.62+fr*vec2(13.7,7.1)), vn(g*.62+fr*vec2(5.3,17.9)+40.), vn(g*.62+fr*vec2(11.1,3.7)+90.)) + .6*vec3(hash(g+fr*3.1)) - .8;
   col += mix(vec3(dot(n,vec3(.333))), n, .35)*grain*.105*(1.15-abs(l-.42)*1.25);
@@ -96,7 +117,7 @@ void main(){
   gl_FragColor = vec4(clamp(col*fade,0.,1.), 1.);
 }`;
 
-export const DEFAULT_FX = { focus: 50, ap: 0, exposure: 1, bloom: .16, hal: .22, leak: 0, leakSeed: .2, burn: 0, flash: 0, fade: 1, grain: 1, dust: 1, sat: 1.06, warm: 1, vig: .5, ca: 1, weave: 1, ao: 0, rays: 0, flare: 0, sun: null, tint: [1, 1, 1] };
+export const DEFAULT_FX = { focus: 50, ap: 0, exposure: 1, bloom: .16, hal: .22, leak: 0, leakSeed: .2, burn: 0, flash: 0, fade: 1, grain: 1, dust: 1, sat: 1.06, warm: 1, vig: .5, ca: 1, weave: 1, ao: 0, rays: 0, flare: 0, sun: null, wipe: 0, wipeKind: 0, tint: [1, 1, 1] };
 
 export class Post {
   constructor(r) {
@@ -108,7 +129,7 @@ export class Post {
     const add = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true }; this.sets = new Map();
     this.dof = m(DOF, { t: null, tMax: null, px: V(), ap: 0, maxR: 1, rot: 0, seq: 0, weight: 1, taps: 32 }, add); this.copy = m(COPY, { t: null, weight: 1 }, add);
     this.down = m(DOWN, { t: null, px: V(), first: 0 }); this.up = m(UP, { t: null, tBase: null, px: V(), mixk: .6 });
-    this.final = m(FINAL, { tCol: null, tBloom: null, tHal: null, tText: null, tRay: null, rays: 0, flare: 0, sun: V(), time: 0, frame: 0, exposure: 1, bloom: 0, hal: 0, leak: 0, leakSeed: 0, burn: 0, flash: 0, fade: 1, grain: 1, dust: 1, sat: 1, warm: 1, vig: 0, ca: 1, textOn: 0, scale: 1, weave: V(), tint: new THREE.Vector3(1, 1, 1) });
+    this.final = m(FINAL, { tCol: null, tBloom: null, tHal: null, tText: null, tRay: null, rays: 0, flare: 0, sun: V(), time: 0, frame: 0, exposure: 1, bloom: 0, hal: 0, leak: 0, leakSeed: 0, burn: 0, flash: 0, fade: 1, grain: 1, dust: 1, sat: 1, warm: 1, vig: 0, ca: 1, textOn: 0, wipe: 0, wipeKind: 0, scale: 1, weave: V(), tint: new THREE.Vector3(1, 1, 1) });
     // 후처리 셰이더는 사진을 준비하는 동안 미리 컴파일해 둔다
     this.probe = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }); r.setRenderTarget(this.probe); for (const x of [this.prep, this.ray, this.tile, this.spread, this.dof, this.copy, this.down, this.up]) { this.quad.material = x; r.compile(this.scene, this.cam); } r.setRenderTarget(null); this.quad.material = this.final; r.compile(this.scene, this.cam);
   }
@@ -145,7 +166,7 @@ export class Post {
     const f = this.final.uniforms, sun = fx.sunAt; f.rays.value = sun ? fx.rays : 0; f.flare.value = sun ? fx.flare : 0;
     if (sun) { f.sun.value.set(...sun); const y = this.ray.uniforms; y.t.value = this.d[1].texture; y.sun.value.set(...sun); y.seed.value = fx.frame % 61; this.pass(this.ray, this.ry); f.tRay.value = this.ry.texture; }
     f.tCol.value = this.acc.texture; f.tBloom.value = this.u[0].texture; f.tHal.value = this.u[2].texture; f.tText.value = textTex; f.textOn.value = textOn ? 1 : 0;
-    for (const k of ['time', 'frame', 'exposure', 'bloom', 'hal', 'leak', 'leakSeed', 'burn', 'flash', 'fade', 'grain', 'dust', 'sat', 'warm', 'vig', 'ca']) f[k].value = fx[k];
+    for (const k of ['time', 'frame', 'exposure', 'bloom', 'hal', 'leak', 'leakSeed', 'burn', 'flash', 'fade', 'grain', 'dust', 'sat', 'warm', 'vig', 'ca', 'wipe', 'wipeKind']) f[k].value = fx[k];
     f.tint.value.set(...fx.tint); f.scale.value = (TALL ? this.w : this.h) / 1080; const n = Math.floor(fx.frame), R = s => { const q = Math.sin(n * s) * 43758.5453; return q - Math.floor(q) - .5; };
     f.weave.value.set((R(12.98) * .0009 + Math.sin(fx.time * 2.1) * .0007) * fx.weave, (R(78.23) * .0011 + Math.sin(fx.time * 1.3) * .0005) * fx.weave);
     this.pass(this.final, null);
