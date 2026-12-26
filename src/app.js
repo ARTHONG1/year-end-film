@@ -1,7 +1,7 @@
 import { example, filmText } from './classroom.js';
 import { Film } from './film.js';
 import { renderAudio, mixdown, peaks } from './audio.js';
-import { exportMp4, SaveError } from './export.js';
+import { exportMp4, SaveError, canRecord, recordLive } from './export.js';
 import { exportPptx } from './pptx.js';
 import { FPS, SCENES, checkAbort } from './util.js';
 import { isDemo, paint, forgetDemo } from './demo.js';
@@ -352,38 +352,99 @@ async function place(ext, suggestedName) { // 고른 위치, 고르지 않았으
   try { return await showSaveFilePicker({ id: 'year-end-film', suggestedName, types: [{ description: KIND[ext][0], accept: { [KIND[ext][1]]: ['.' + ext] } }] }); } catch (e) { if (e.name === 'AbortError') return false; console.warn('저장 창을 쓸 수 없음', e); return null; }
 }
 async function tidy(to) { try { if (to && !(await to.getFile()).size) await to.remove(); } catch {} } // 저장 창이 먼저 만들어 둔 빈 파일을 치운다
-function settle(m) { if (m.ext === 'html') saved = m.rev; if (url) URL.revokeObjectURL(url); url = null; offer(); }
+// 일부 모바일 브라우저는 링크를 누른 뒤 한참 지나서 파일을 읽기 시작한다.
+function releaseFile() {
+  const old = url; url = null;
+  if (old) setTimeout(() => URL.revokeObjectURL(old), 60000);
+}
+function settle(m) { if (m.ext === 'html') saved = m.rev; releaseFile(); offer(); dismiss(); }
 function cantWrite(e) {
   const why = { QuotaExceededError: '저장할 공간이 부족해요. 공간을 비우거나 다른 위치를 골라 주세요.', NotAllowedError: '이 위치에는 저장할 수 없어요. 다른 폴더를 골라 주세요.', NoModificationAllowedError: '다른 프로그램이 이 파일을 쓰고 있어요. 그 프로그램을 닫거나 다른 이름으로 저장해 주세요.', NotFoundError: '고른 폴더를 찾을 수 없어요. 다른 위치를 골라 주세요.', AbortError: '브라우저가 이 파일의 저장을 막았어요. 다른 위치를 골라 주세요.' }[e.name];
   return `파일을 저장하지 못했어요. ${why ?? '다른 위치를 골라 다시 저장해 주세요.'}${SAME}${why ? '' : ` (오류: ${e.message})`}`;
 }
-async function deliver(to, m) {
-  const mb = `${(m.blob.size / 1e6).toFixed(1)}MB`, more = m.odd + (m.rev === rev ? '' : ' 파일을 만든 뒤에 고친 내용은 들어 있지 않아요.'), up = m.ext === 'pptx' ? 'PPT' : m.ext.toUpperCase();
-  if (!to) {
-    if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(m.blob);
-    const download = () => {
-      const link = el('a', { href: url, download: m.name, hidden: true }); document.body.append(link);
-      try { link.click(); note(`다운로드를 요청했습니다. 파일이 저장됐는지 확인해 주세요. (${mb})${more}`); }
-      catch { note('자동 다운로드가 차단됐어요. 아래에서 다시 받아 주세요.', true); }
-      finally { link.remove(); }
-    };
-    const actions = [[`${up} 다시 받기`, download]];
-    try {
-      if (navigator.share && navigator.canShare) {
-        const files = [new File([m.blob], m.name, { type: KIND[m.ext][1] })];
-        if (navigator.canShare({ files })) actions.push(['공유 · 파일에 저장', async e => {
-          const btn = e.currentTarget; btn.disabled = true;
-          try { await navigator.share({ files }); if (btn.isConnected) note(`공유한 파일을 확인해 주세요.${more}`); }
-          catch (err) { if (btn.isConnected) note(err.name === 'AbortError' ? '공유를 취소했어요. 파일을 다시 받을 수 있어요.' : '공유할 수 없어요. 다시 받기를 눌러 주세요.'); }
-          finally { btn.disabled = false; }
-        }]);
+const transfer = $('transfer'), actions = $('acts');
+function dismiss() {
+  if (actions.parentNode === transfer) $('note').after(actions);
+  transfer.close();
+}
+$('dismiss').onclick = dismiss;
+transfer.oncancel = e => { e.preventDefault(); if (!job) dismiss(); else if (!$('stop').hidden) job.abort(); };
+function meter(phase, k, detail = '') {
+  if ($('phase').textContent !== phase) $('phase').textContent = phase;
+  const bar = $('meter'), percent = Math.floor(k * 100);
+  $('percentage').textContent = k == null ? '' : `${percent}%`;
+  $('details').textContent = detail;
+  bar.hidden = k === null; bar.classList.toggle('busy', k === undefined);
+  if (k == null) bar.removeAttribute('aria-valuenow'); else bar.setAttribute('aria-valuenow', percent);
+  bar.firstElementChild.style.transform = `scaleX(${k ?? .35})`;
+}
+function result(title, k, detail, message, bad = false) {
+  $('stop').hidden = true; $('dismiss').hidden = false;
+  meter(title, k, detail); $('guidance').textContent = message; note(message, bad);
+  transfer.scrollTop = 0; $('phase').focus({preventScroll:true});
+}
+function readyFile(m, failure = '') {
+  const video = m.ext === 'mp4', up = m.ext === 'pptx' ? 'PPT' : m.ext.toUpperCase();
+  const more = () => m.odd + (m.rev === rev ? '' : ' 이 파일에는 나중에 고친 내용이 들어 있지 않아요.');
+  const info = `${m.name} · ${(m.blob.size / 1e6).toFixed(1)} MB`;
+  releaseFile(); url = URL.createObjectURL(m.blob);
+  const tell = text => { if (transfer.open && actions.parentNode === transfer) $('guidance').textContent = text; note(text); };
+  const direct = el('a', { id:'direct', className:'btn main', href:url, download:m.name, textContent:`${up} 다운로드`,
+    onclick: () => {
+      direct.textContent = `${up} 다시 받기`;
+      tell('다운로드를 요청했습니다. 파일이 저장됐는지 확인해 주세요. 브라우저의 다운로드 목록에서 진행 상황을 볼 수 있어요.' + more());
+    }
+  });
+  const links = [direct];
+  let share = null;
+  try {
+    if (navigator.canShare && navigator.share) {
+      const files = [new File([m.blob], m.name, { type:KIND[m.ext][1] })];
+      if (navigator.canShare({files})) {
+        share = el('button', { type:'button', className:'btn', textContent:'공유 · 파일에 저장', onclick:async () => {
+          share.disabled = true;
+          try { await navigator.share({files}); if (share.isConnected && !job) tell('공유한 파일을 확인해 주세요.' + more()); }
+          catch (err) { if (share.isConnected && !job) tell(err.name === 'AbortError' ? '공유를 취소했어요. 파일을 다시 받을 수 있어요.' : '공유할 수 없어요. 다운로드를 눌러 주세요.'); }
+          finally { share.disabled = false; }
+        }});
+        links.push(share);
       }
-    } catch {} // 파일 공유를 지원하지 않아도 내려받을 수 있다
-    offer(...actions, ['파일 확인했어요', () => { settle(m); note(m.ext !== 'html' ? '확인했어요. 더 고치려면 HTML로도 저장해 두세요.' : saved === rev ? '확인했어요. 지금 내용이 모두 파일에 들어 있어요.' : '확인했어요. 파일을 만든 뒤에 고친 내용은 아직 저장되지 않았어요.'); }]);
-    return download();
+    }
+  } catch {} // 공유는 선택 사항이다.
+  if (video) links.push(el('a', { className:'btn', href:url, target:'_blank', rel:'noopener', textContent:'새 탭에서 영상 열기' }));
+  if (failure) links.push(el('button', { id:'retryWrite', className:'btn', textContent:`${up} 다시 저장`, onclick:() => { dismiss(); saving(m.ext, null, m); } }));
+  offer(['파일 확인했어요', () => { settle(m); note(m.ext !== 'html' ? '확인했어요. 더 고치려면 HTML로도 저장해 두세요.' : saved === rev ? '확인했어요. 지금 내용이 모두 파일에 들어 있어요.' : '확인했어요. 파일을 만든 뒤에 고친 내용은 아직 저장되지 않았어요.'); }]);
+  actions.firstChild.classList.remove('main'); actions.prepend(...links);
+  const guide = `아래 ${up} 다운로드를 눌러 기기에 저장하세요.` + (share ? ' 아이폰은 공유에서 ‘파일에 저장’을 선택할 수도 있어요.' : video ? ' 반응이 없으면 새 탭에서 영상을 열어 저장하세요.' : '');
+  if (phone || video) {
+    $('dismiss').before(actions);
+    result(failure ? '다른 방법으로 저장해 주세요' : video ? '영상이 준비됐어요' : '파일이 준비됐어요', 1, info, (failure || guide) + more(), !!failure);
+  } else { dismiss(); note((failure || guide) + more(), !!failure); }
+  // 휴대폰은 자동 클릭에 의존하지 않는다. PC 자동 요청이 차단돼도 같은 실제 링크가 남는다.
+  if (!phone && !failure) { try { direct.click(); } catch { tell(guide + more()); } }
+}
+async function deliver(to, m) {
+  if (!m.blob.size) throw new Error('파일이 비어 있어요. 다시 저장해 주세요.');
+  job.plain = true;
+  if (!to) return readyFile(m);
+  let w;
+  const {signal} = job, size = m.blob.size, mb = n => (n / 1e6).toFixed(1);
+  try {
+    const writing = n => meter('선택한 위치에 쓰고 있어요', Math.min(.99,n / size), `${mb(n)} / ${mb(size)} MB`);
+    writing(0); w = await to.createWritable();
+    for (let offset = 0; offset < size;) {
+      checkAbort(signal); const end = Math.min(offset + 4 * 1024 * 1024, size);
+      await w.write(m.blob.slice(offset,end)); offset = end; writing(offset);
+    }
+    checkAbort(signal); $('stop').hidden = true; meter('저장된 파일을 확인하고 있어요', .99);
+    await w.close(); w = null;
+    if ((await to.getFile()).size !== size) throw new Error('파일 크기가 달라요');
+    settle(m); note(`${to.name}에 저장했어요 (${mb(size)}MB).${m.odd}` + (m.rev === rev ? '' : ' 파일을 만든 뒤에 고친 내용은 들어 있지 않아요.'));
+    $('note').scrollIntoView({block:'nearest'});
+  } catch (e) {
+    await w?.abort().catch(() => {}); await tidy(to);
+    readyFile(m, signal.aborted ? '파일 쓰기를 취소했어요. 완성된 파일은 아래에서 다시 받을 수 있어요.' : cantWrite(e));
   }
-  let w = null; try { wait('파일을 쓰고 있어요', 1, true); w = await to.createWritable(); await w.write(m.blob); await w.close(); w = null; if ((await to.getFile()).size !== m.blob.size) throw new Error('파일 크기가 달라요'); settle(m); note(`${to.name}에 저장했어요 (${mb}).${more}`); }
-  catch (e) { console.error(e); await w?.abort().catch(() => {}); await tidy(to); note(cantWrite(e), true); offer([`${up} 다시 저장`, () => saving(m.ext, null, m)]); }
 }
 const task = plain => Object.assign(new AbortController(), { plain }); // plain: 그래픽 장치 없이도 끝낼 수 있는 저장
 // 화면 잠금 방지는 선택 사항이다. 권한이 없거나 요청 중 취소돼도 진행을 막지 않는다.
@@ -401,42 +462,66 @@ function stayAwake(current) {
   if (navigator.wakeLock) { document.addEventListener('visibilitychange', acquire); acquire(); }
   return () => { done = true; document.removeEventListener('visibilitychange', acquire); held?.release().catch(() => {}); };
 }
-async function saving(ext, make, retry = null) {
-  const plain = !!retry || ext === 'html';
+async function saving(ext, make, retry = null, liveMode = false) {
+  const plain = !!retry || ext === 'html', video = ext === 'mp4';
   if (job || importing || mending || (busy && !stuck) || (!film?.ready && !plain)) return;
-  pause(); job = task(plain); const { signal } = job; let to, release;
+  pause(); job = task(plain); const { signal } = job; let to, release, ticker, ctx;
   try {
     lock(true);
     const name = retry?.name ?? fileName(ext);
-    to = await place(ext, name); // 사용자 동작 직후에만 열 수 있다
-    if (to === false) return note(`저장을 취소했어요.${SAME}`);
+    $('formatName').textContent = KIND[ext][0] + (video && !retry ? ` · ${$('size').value}p` : '');
+    $('alternatives').hidden = $('dismiss').hidden = true; $('stop').hidden = false;
+    $('guidance').textContent = '이 화면을 열어 두세요. 다른 앱으로 이동하면 저장이 멈출 수 있어요.';
+    meter('저장을 준비하고 있어요'); transfer.showModal(); transfer.scrollTop = 0;
+    if (liveMode) { ctx = new AudioContext(); ctx.resume().catch(() => {}); }
+    to = await place(ext, name); // 파일 선택과 오디오 시작 전에는 비동기 작업을 하지 않는다.
+    if (to === false) { dismiss(); return note(`저장을 취소했어요.${SAME}`); }
+    checkAbort(signal);
     if (retry) return await deliver(to, retry);
-    offer(); $('acts').hidden = true; odd = ''; $('stop').hidden = false;
-    note('저장하는 동안 이 창을 열어 두세요.'); let t0;
-    const status = s => { t0 = performance.now(); wait(s, 0, true); };
-    status('저장을 준비하고 있어요'); checkAbort(signal);
-    if (!plain) { release = stayAwake(job); await flush(); checkAbort(signal); }
-    const at = rev, blob = await make(signal, k => {
-      const s = (performance.now() - t0) / k * (1 - k) / 1000;
-      wait(`${Math.floor(k * 100)}%` + (k > .04 && k < 1 ? ` · 약 ${s > 60 ? Math.ceil(s / 60) + '분' : Math.ceil(s) + '초'} 남음` : ''), k, true);
-    }, status);
-    checkAbort(signal); $('stop').hidden = true; await deliver(to, { blob, name, ext, rev: at, odd });
+    odd = ''; note('저장하는 동안 이 창을 열어 두세요.');
+    const started = performance.now(); let rendering, stats = '';
+    const tick = () => { $('details').textContent = `${Math.floor((performance.now() - started) / 1000)}초 경과${stats}`; };
+    const status = (s, k) => { rendering = null; stats = ''; meter(s, k); tick(); };
+    status('저장을 준비하고 있어요'); ticker = setInterval(tick, 1000);
+    if (!plain) release = stayAwake(job);
+    await rest(32); checkAbort(signal);
+    if (!plain) { await flush(); checkAbort(signal); }
+    const at = rev, blob = await make(signal, (k, frame, total) => {
+      rendering ??= performance.now();
+      const sec = (performance.now() - rendering) / k * (1 - k) / 1000;
+      stats = frame ? ` · ${frame} / ${total} 프레임` : '';
+      if (k > .04 && k < 1 && sec > 0) stats += ` · 약 ${sec > 60 ? Math.ceil(sec / 60) + '분' : Math.ceil(sec) + '초'} 남음`;
+      meter(liveMode ? '호환 모드로 녹화하고 있어요' : video ? '영상을 만들고 있어요' : '파일을 만들고 있어요', Math.min(.99,k)); tick();
+    }, status, ctx);
+    clearInterval(ticker); checkAbort(signal); await deliver(to, { blob, name, ext, rev: at, odd });
   } catch (e) {
-    await tidy(to);
-    if (signal.aborted && !(e instanceof SaveError)) note(`저장을 취소했어요.${SAME}`);
-    else { console.error(e, e.tried ?? ''); note(whyNot(e), true); }
+    clearInterval(ticker); await tidy(to);
+    if (signal.aborted || mending) { dismiss(); note(`저장을 취소했어요.${SAME}`); }
+    else {
+      console.error(e, e.tried ?? ''); const alt = $('alternatives'); alt.replaceChildren();
+      const option = (textContent, fn) => alt.append(el('button',{type:'button', className:alt.childElementCount ? 'btn' : 'btn main', textContent, onclick:() => { dismiss(); fn(); }}));
+      const compat = video && !liveMode && canRecord() && ['audio','browser','encoder'].includes(e.kind);
+      if (compat) option('호환 모드로 MP4 저장', () => saveVideo(true));
+      if (video && $('size').value !== '720') option('720p로 다시 시도', () => { $('size').value = '720'; saveVideo(liveMode); });
+      if (ext !== 'html') option('편집본을 HTML로 저장', () => $('html').click());
+      alt.hidden = !alt.childElementCount;
+      result('저장을 마치지 못했어요', null, '', compat ? '기본 방식으로 영상을 만들 수 없어요. 화면을 켜 두고 호환 모드로 녹화하거나 HTML로 작업을 보관하세요.' : whyNot(e), true);
+    }
   } finally {
-    release?.(); job = null; $('stop').hidden = true; wait(null); lock(stuck || mending);
-    if (stuck && $('acts').hidden) offer();
+    clearInterval(ticker); ctx?.close().catch(() => {}); release?.(); job = null; $('stop').hidden = true; lock(stuck || mending);
+    if (stuck && actions.hidden) offer();
     if (film?.ready && !intro && !mending) show(pos);
-    if (phone && !mending) ($('acts').hidden ? $('note') : $('acts')).scrollIntoView({ block: 'end' });
   }
 }
 let odd = '';
-$('mp4').onclick = () => saving('mp4', async (signal, onProgress, onStatus) => {
-  onStatus('음악을 연주하고 있어요'); const a = await sound(), { blob, codec, way, tried } = await exportMp4(film, a, { signal, onProgress, onStatus, height: +$('size').value, compact: phone }); document.documentElement.dataset.mp4 = JSON.stringify({ way, codec, tried });
-  odd = codec === 'avc/aac' ? '' : ' 이 기기에서는 다른 형식으로 저장해서 일부 재생 프로그램에서 열리지 않을 수 있어요. 나눠 주기 전에 재생할 컴퓨터에서 먼저 열어 보세요.'; return blob;
-});
+const saveVideo = liveMode => saving('mp4', async (signal, onProgress, onStatus, ctx) => {
+  onStatus('음악을 준비하고 있어요'); const a = await sound(); checkAbort(signal);
+  const options = { signal, onProgress, onStatus, height:+$('size').value, compact:phone };
+  const { blob, codec, way, tried } = ctx ? await recordLive(film, a, ctx, options) : await exportMp4(film, a, options);
+  document.documentElement.dataset.mp4 = JSON.stringify({ way, codec, tried });
+  odd = codec === 'avc/aac' ? '' : ' 일부 기기에서는 재생되지 않을 수 있으니 공유 전 영상을 확인해 주세요.'; return blob;
+}, null, liveMode);
+$('mp4').onclick = () => saveVideo((!window.VideoEncoder || !window.AudioEncoder) && canRecord());
 if (!TALL) $('ppt').onclick = () => saving('pptx', (signal, onProgress) => exportPptx(film, { signal, onProgress, title: `${T.name} 연말 필름` }));
 // 지금 작업의 글과 배치. 사진과 음악 내용은 key로 따로 찾는다
 function snap() {

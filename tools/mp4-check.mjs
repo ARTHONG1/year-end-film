@@ -53,15 +53,16 @@ for (const name of names) {
 
   if (act === 'fail' || act === 'cancel' || act === 'gpu') {
     await p.click('#mp4');
-    if (act !== 'fail') await p.waitForFunction(() => /[1-9]%/.test(waitText.textContent), null, { timeout: 120000 });
+    if (act !== 'fail') await p.waitForFunction(() => /[1-9]%/.test(percentage.textContent), null, { timeout: 120000 });
     if (act === 'cancel') await p.click('#stop'); if (act === 'gpu') await $e(() => view.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
     await p.waitForFunction(g => g ? /돌아오지 않아/.test(note.textContent) : !mp4.disabled, act === 'gpu', { timeout: 180000 }); const n = await $e(() => note.textContent); console.log('  안내:', n); console.log('  시도:', await $e(() => __log));
-    ok('안내가 상황에 맞음', { fail: /인코더가 .*가지 방식 모두.*720p.*그대로.*Unexpected frame format/, cancel: /^저장을 취소했어요/, gpu: /그래픽 장치가 돌아오지 않아.*HTML로 저장/ }[act].test(n)); ok('편집 내용 유지', await $e(() => f_name.value === '저장시험'));
+    ok('안내가 상황에 맞음', { fail: /호환 모드.*HTML|인코더가 .*가지 방식 모두.*720p.*그대로.*Unexpected frame format/, cancel: /^저장을 취소했어요/, gpu: /그래픽 장치가 돌아오지 않아.*HTML로 저장/ }[act].test(n)); ok('편집 내용 유지', await $e(() => f_name.value === '저장시험'));
     if (act === 'cancel') ok('취소는 재시도하지 않음', await $e(() => __log.length <= 2));
+    if (await p.isVisible('#dismiss')) await p.click('#dismiss');
     await $e(() => { __fault = ''; }); const btn = act === 'gpu' ? '#html' : '#mp4', [d] = await Promise.all([p.waitForEvent('download', { timeout: 120000 }), p.click(btn)]), f = `.shots/mp4_${name}_again.${act === 'gpu' ? 'html' : 'mp4'}`; await d.saveAs(f); ok(act === 'gpu' ? '중단 뒤 HTML 저장' : '바로 다시 저장', statSync(f).size > 1e6, (statSync(f).size / 1e6).toFixed(1) + 'MB'); await ctx.close(); continue;
   }
   const at = AT(secs), diff = []; await $e(ks => { __want = ks; }, [0, secs * 24 - 1, ...at.map(x => Math.round(x[1] * 24))]);
-  const t0 = Date.now(), [d] = await Promise.all([p.waitForEvent('download', { timeout: 1500000 }), p.click('#mp4')]), f = `.shots/mp4_${TALL ? 'tall_' : ''}${name}.mp4`; await d.saveAs(f); await p.waitForFunction(() => !mp4.disabled); const r = JSON.parse(await $e(() => document.documentElement.dataset.mp4));
+  const t0 = Date.now(), [d] = await Promise.all([p.waitForEvent('download', { timeout: 1500000 }), p.click('#mp4')]), f = `.shots/mp4_${TALL ? 'tall_' : ''}${name}.mp4`; await d.saveAs(f); await p.waitForFunction(() => !mp4.disabled); await p.click('#dismiss'); const r = JSON.parse(await $e(() => document.documentElement.dataset.mp4));
   console.log(`  저장 ${((Date.now() - t0) / 1000).toFixed(1)}초 ${(statSync(f).size / 1e6).toFixed(1)}MB`, r.way, r.codec, '| 실패한 방식', JSON.stringify(r.tried)); console.log('  인코더:', await $e(() => __log)); console.log('  안내:', await $e(() => note.textContent)); if (way) ok('예상한 방식으로 저장', r.way === way, r.way);
   // 파일 검사
   const pr = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-count_frames', '-show_entries', 'stream=codec_type,codec_name,profile,width,height,nb_read_frames,duration,sample_rate,color_space,color_range', '-of', 'json', f])).streams, v = pr.find(s => s.codec_type === 'video'), a = pr.find(s => s.codec_type === 'audio');

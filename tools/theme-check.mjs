@@ -13,7 +13,7 @@ const turn = async (p, id) => { const t = Date.now(); await p.click('#look'); aw
 const sum = p => p.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.drawImage(view, 0, 0, 64, 64); return g.getImageData(0, 0, 64, 64).data.reduce((a, v, i) => a + v * (i % 97), 0); });
 const lit = p => p.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); g.drawImage(view, 0, 0, 32, 32); return g.getImageData(0, 0, 32, 32).data.reduce((a, v, i) => i % 4 < 3 ? a + v : a, 0) / 3072; });
 const work = async p => { await p.click('[data-id=title]'); const r = await p.evaluate(() => ({ name: f_name.value, off: [...document.querySelectorAll('#reel .off, #reel [aria-disabled=true]')].length, song: songName.textContent, from: document.getElementById('from').value, vol: vol.value })); await p.click('[data-id=table]'); return r; };
-const save = async (p, btn, f) => { const [d] = await Promise.all([p.waitForEvent('download', { timeout: 900000 }), p.click(btn)]); await d.saveAs(f); return d.suggestedFilename().normalize('NFC'); };
+const save = async (p, btn, f) => { const [d] = await Promise.all([p.waitForEvent('download', { timeout: 900000 }), p.click(btn)]); await d.saveAs(f); if (btn === '#mp4') await p.click('#dismiss'); return d.suggestedFilename().normalize('NFC'); };
 
 const CASES = {
   async intro() { // 첫 화면에서 고르기

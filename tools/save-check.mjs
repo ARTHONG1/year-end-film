@@ -48,7 +48,10 @@ try {
   for (const dir of DIR.split(',')) {
     const tall = dir === 'tall', titles = new Set(), errs = [];
     const c = await b.newContext(touch ? { viewport:{width:390,height:844}, deviceScaleFactor:3, isMobile:true, hasTouch:true } : {viewport:{width:1440,height:900}});
-    await c.addInitScript(() => { delete window.showSaveFilePicker; });
+    await c.addInitScript(() => { delete window.showSaveFilePicker;
+      window.taps = []; window.phases = new Set();
+      addEventListener('click', e => { if (e.target.download) { taps.push(e.isTrusted); if (!e.isTrusted && navigator.maxTouchPoints) e.preventDefault(); } }, true);
+      addEventListener('DOMContentLoaded', () => new MutationObserver(() => phases.add(phase.textContent)).observe(phase,{childList:true})); });
     const open = async url => {
       const p = await c.newPage(); p.setDefaultTimeout(120000);
       p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text().slice(0,200)); });
@@ -76,11 +79,20 @@ try {
       for (const ext of FORMATS.split(',')) {
         if (tall && ext === 'pptx') continue;
         const f = `${root}/${dir}-${id}.${ext}`;
-        const download = p.waitForEvent('download',{timeout:1200000});
+        await p.evaluate(() => { phases.clear(); taps.length = 0; });
+        const download = touch ? null : p.waitForEvent('download',{timeout:1200000});
         await press(ext === 'pptx' ? '#ppt' : `#${ext}`);
         await p.waitForFunction(() => !html.disabled, null, {timeout:1200000});
         assert(!await p.locator('#note.bad').count(), `${f}: ${await p.innerText('#note')}`);
-        const d = await download; await d.saveAs(f); await d.delete();
+        if (ext === 'mp4' || touch) {
+          assert(await p.locator('#transfer[open] #direct').isVisible());
+          assert.equal(await p.innerText('#percentage'),'100%');
+          if (ext === 'mp4') assert(await p.evaluate(() => phases.has('영상을 만들고 있어요')));
+        }
+        const d = touch ? (await Promise.all([p.waitForEvent('download'),press('#direct')]))[0] : await download;
+        assert.deepEqual(await p.evaluate(() => taps), [touch]);
+        if (ext === 'mp4' || touch) await press('#dismiss');
+        await d.saveAs(f); await d.delete();
         if (ext === 'mp4') { const sample = video(f,tall); assert(!titles.has(sample), 'duplicate theme'); titles.add(sample); }
         if (ext === 'pptx') slides(f);
         if (ext === 'html') {

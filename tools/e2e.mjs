@@ -53,5 +53,5 @@ if (mode === 'few') for (const [files, f] of [[['demo/class-03.jpg'], { name: ''
 }
 if (mode === 'ppt') await save('#ppt', '.shots/export.pptx');
 if (mode === 'song') { await p.setInputFiles('#music', '.shots/song.mp3'); await p.waitForFunction(() => !sound.hidden); await $e(() => { from.value = 20; from.oninput({ target: from }); }); await save('#mp4', '.shots/song.mp4'); }
-if (mode === 'mp4') { await p.click('#mp4'); await p.waitForFunction(() => /[1-9]%/.test(waitText.textContent), null, { timeout: 120000 }); await p.click('#stop'); await p.waitForFunction(() => !mp4.disabled); console.log('취소', await state()); await save('#mp4', '.shots/export.mp4'); }
+if (mode === 'mp4') { await p.click('#mp4'); await p.waitForFunction(() => /[1-9]%/.test(percentage.textContent), null, { timeout: 120000 }); await p.click('#stop'); await p.waitForFunction(() => !mp4.disabled); console.log('취소', await state()); await save('#mp4', '.shots/export.mp4'); }
 await b.close();

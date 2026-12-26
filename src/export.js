@@ -1,4 +1,4 @@
-import { Output, Mp4OutputFormat, BufferTarget, VideoSampleSource, VideoSample, AudioBufferSource, Quality, canEncodeVideo, canEncodeAudio } from 'mediabunny';
+import { Input, MP4, BlobSource, Output, Mp4OutputFormat, BufferTarget, VideoSampleSource, VideoSample, AudioBufferSource, Quality, canEncodeVideo, canEncodeAudio } from 'mediabunny';
 import { FPS, checkAbort } from './util.js';
 
 const upright = (w, h, rate) => TALL ? { w: h, h: w, rate } : { w, h, rate }; // 세로판은 가로세로를 바꿔 저장한다
@@ -72,7 +72,7 @@ async function sameLook(want, packet, config, signal) { // 오류 없이 초록�
 }
 
 /** 한 가지 방식으로 처음부터 끝까지 저장한다. audio가 없으면 짧은 시험이다 */
-async function record(film, way, { size, frames, from = 0, sub, taps, audio, ac, signal, onProgress, compact }) {
+async function record(film, way, { size, frames, from = 0, sub, taps, audio, ac, signal, onProgress, onStatus, compact }) {
   const { w, h, rate } = size, out = new Output({ format: new Mp4OutputFormat({ fastStart: compact ? false : 'in-memory' }), target: new BufferTarget() }); let count = 0, first = null, config = null, want = null;
   const video = new VideoSampleSource({ codec: way.codec, quality: new Quality({ bitrate: rate }), hardwareAcceleration: way.hw, keyFrameInterval: 2, onEncodedPacket: (p, meta) => { count++; if (!audio) { first ??= p; config ??= meta?.decoderConfig; } } });
   let audioSeconds = 0;
@@ -85,9 +85,9 @@ async function record(film, way, { size, frames, from = 0, sub, taps, audio, ac,
       if (sound && i % FPS === 0 && fed < total) { const to = Math.min(total, audio.length, fed + audio.sampleRate); if (to > fed) await within(sound.add(slice(audio, fed, to)), 30000, signal); fed = to; }
       film.render(from + i / FPS, { w, h, sub, taps }); if (!audio && !i) want = tiny(film.canvas);
       const f = feed(i / FPS, 1 / FPS); try { await within(video.add(f), 30000, signal); } finally { f.close(); }
-      if (i % 3 === 0) { onProgress?.((i + 1) / frames); await breathe(); }
+      if (i % 3 === 0) { onProgress?.((i + 1) / frames, i + 1, frames); await breathe(); }
     }
-    checkAbort(signal); await within(out.finalize(), 60000, signal);
+    checkAbort(signal); onStatus?.('영상과 소리를 확인하고 있어요', .99); await within(out.finalize(), 60000, signal);
     if (count < frames) throw new Error(`Encoder returned ${count} of ${frames} frames`);
     if (audio && !(audioSeconds >= frames / FPS - .08)) throw new SaveError('audio');
     if (!audio) await sameLook(want, first, config, signal);
@@ -124,8 +124,8 @@ export async function exportMp4(film, audio, { onProgress = () => {}, onStatus =
       if (!await within(canEncodeVideo(way.codec, { width: size.w, height: size.h, frameRate: FPS, quality: new Quality({ bitrate: size.rate }), hardwareAcceleration: way.hw }), 15000, signal)) continue;
       if (tried.length) onStatus('다른 방식으로 다시 저장하고 있어요');
       if (good[height] !== label(way)) await record(film, way, { size, frames: TEST, from: film.active[0].len / 2, sub: 1, taps, signal });
-      step = '저장'; const buffer = await record(film, way, { size, frames, sub, taps, audio, ac, signal, onProgress, compact });
-      good[height] = label(way); onProgress(1); return { blob: new Blob([buffer], { type: 'video/mp4' }), codec: `${way.codec}/${ac}`, way: label(way), tried };
+      step = '저장'; const buffer = await record(film, way, { size, frames, sub, taps, audio, ac, signal, onProgress, onStatus, compact });
+      good[height] = label(way); return { blob: new Blob([buffer], { type: 'video/mp4' }), codec: `${way.codec}/${ac}`, way: label(way), tried };
     } catch (e) {
       checkAbort(signal); if (e instanceof SaveError) throw e; if (film.r.getContext().isContextLost()) throw new SaveError('gpu', e, tried); if (starved(e)) throw new SaveError('memory', e, tried);
       last = e; tried.push({ way: label(way), step, message: e.message }); failed.add(key(way)); if (good[height] === label(way)) delete good[height]; console.info(`MP4 ${step} 실패 → 다음 방식`, label(way), e.message);
@@ -133,4 +133,65 @@ export async function exportMp4(film, audio, { onProgress = () => {}, onStatus =
   }
   for (const w of WAYS) failed.delete(key(w)); // 다시 누르면 처음부터 모두 시도한다
   throw new SaveError('encoder', last, tried);
+}
+
+// WebCodecs가 없는 기기용. 사용자가 누른 시점에 오디오를 깨우고, 카메라나 마이크가 아닌
+// 편집기 캔버스와 이미 만든 음악만 녹화한다. 앱 전환으로 끊긴 영상은 내보내지 않는다.
+export function canRecord() {
+  return typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported?.('video/mp4') &&
+    typeof HTMLCanvasElement.prototype.captureStream === 'function' && typeof AudioContext !== 'undefined';
+}
+export async function recordLive(film, audio, ctx, { signal, onProgress, onStatus, height }) {
+  const { w, h, rate } = SIZES[height], seconds = film.duration;
+  const draw = t => film.render(t, { w, h, sub: 1, taps: 24 });
+  const source = ctx.createBufferSource(), dest = ctx.createMediaStreamDestination();
+  source.buffer = audio; source.connect(dest);
+  let rec, raf, stream, failure;
+  const lost = () => { if (document.hidden) failure = new Error('화면이 꺼지거나 다른 앱으로 전환돼 녹화가 끊겼어요. 이 화면을 열어 둔 채 다시 저장해 주세요.'); };
+  try {
+    await within(ctx.resume(), 5000, signal); checkAbort(signal);
+    onStatus('호환 모드로 녹화하고 있어요'); draw(0);
+    stream = film.canvas.captureStream(FPS);
+    for (const t of dest.stream.getAudioTracks()) stream.addTrack(t);
+    const mimeType = ['video/mp4;codecs=avc1.42E028,mp4a.40.2','video/mp4'].find(t => MediaRecorder.isTypeSupported(t));
+    rec = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: rate, audioBitsPerSecond: 192000 });
+    const parts = [];
+    rec.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
+    rec.onerror = e => { failure = e.error || new Error('녹화가 중단됐어요.'); };
+    const stopped = new Promise(resolve => { rec.onstop = resolve; });
+    document.addEventListener('visibilitychange', lost); lost();
+    rec.start(1000); const start = ctx.currentTime; source.start(start);
+    await within(new Promise((resolve, reject) => {
+      let prev = -1;
+      function tick() {
+        try {
+          checkAbort(signal);
+          if (failure) throw failure;
+          if (ctx.state !== 'running' || rec.state !== 'recording') throw new Error('녹화가 중단됐어요. 이 화면을 열어 두고 다시 시도해 주세요.');
+          if (film.r.getContext().isContextLost()) throw new SaveError('gpu');
+          const t = ctx.currentTime - start, frame = Math.floor(t * FPS);
+          if (t >= seconds) return resolve();
+          if (frame !== prev) { draw(t); onProgress(t / seconds); prev = frame; }
+          raf = requestAnimationFrame(tick);
+        } catch (e) { reject(e); }
+      }
+      tick();
+    }), (seconds + 10) * 1000, signal);
+    onStatus('녹화한 영상과 소리를 확인하고 있어요', .99);
+    rec.stop(); await within(stopped, 15000, signal); if (failure) throw failure;
+    const blob = new Blob(parts, { type:'video/mp4' });
+    const input = new Input({ source:new BlobSource(blob), formats:[MP4] });
+    try {
+      const [v,a] = await within(Promise.all([input.getPrimaryVideoTrack(),input.getPrimaryAudioTrack()]), 15000, signal);
+      if (!v || !a) throw new SaveError('browser');
+      const [videoSec,audioSec,vc,ac,width,high,stats] = await within(Promise.all([v.computeDuration(),a.computeDuration(),v.getCodec(),a.getCodec(),v.getCodedWidth(),v.getCodedHeight(),v.computePacketStats()]), 30000, signal);
+      if (!(Math.abs(videoSec - seconds) < .65 && Math.abs(audioSec - seconds) < .65 && Math.abs(videoSec - audioSec) < .4 && width === w && high === h && stats.packetCount >= seconds * 5)) throw new Error('녹화된 영상이나 소리가 불완전해요. 다른 앱을 닫고 720p로 다시 시도해 주세요.');
+      return { blob, codec:`${vc}/${ac}`, way:'MediaRecorder', tried:[] };
+    } finally { input.dispose(); }
+  } finally {
+    cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', lost);
+    if (rec?.state === 'recording') rec.stop();
+    try { source.stop(); } catch {}
+    source.disconnect(); for (const t of [...stream?.getVideoTracks() ?? [], ...dest.stream.getTracks()]) t.stop();
+  }
 }
