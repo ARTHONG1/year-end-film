@@ -1,38 +1,8 @@
-// 우주여행의 음악과 소리: 넓은 패드와 종소리 아르페지오, 느리고 묵직한 북. 다섯 음 위로 뛰어올랐다가 내려앉는 새 가락이 여행 내내 돌아온다
-import { barsOf } from './score.js';
+import { recess } from './recess.js';
 import { flyby } from './space-parts.js';
-
-// 바탕음, 패드, 아르페지오
-const CH = {
-  D: [38, [57, 62, 66, 69], [62, 69, 74, 76, 78, 76, 74, 69]], Bm: [35, [59, 62, 66, 69], [59, 66, 71, 74, 78, 74, 71, 66]], G: [43, [55, 62, 66, 71], [62, 67, 71, 74, 78, 74, 71, 67]],
-  A: [45, [57, 61, 64, 71], [61, 64, 69, 71, 76, 71, 69, 64]], As: [45, [57, 62, 64, 69], [62, 64, 69, 74, 76, 74, 69, 64]], Em: [40, [55, 62, 64, 71], [64, 67, 71, 74, 79, 74, 71, 67]],
-};
-// 가락 [박, 길이, 음]
-const M = {
-  a: [[0, 1.5, 74], [1.5, .5, 81], [2, 2, 78]], b: [[0, 1.5, 76], [1.5, .5, 83], [2, 2, 81]], c: [[0, 1, 78], [1, 1, 83], [2, 1.5, 81], [3.5, .5, 78]], d: [[0, 1.5, 79], [1.5, .5, 78], [2, 2, 74]],
-  e: [[0, 1, 76], [1, 1, 78], [2, 2, 79]], f: [[0, 1.5, 81], [1.5, .5, 86], [2, 2, 85]], g: [[0, 3, 76]], z: [[0, 4, 86]], up: [[2, 1, 69], [3, 1, 73]], no: [],
-};
-// 장면마다 [화음:가락 …, 세기]. 세기 0 패드만, 1 아르페지오와 피아노, 2 느린 북, 3 가득
-const PLAN = {
-  camera: [TALL ? 'D:no As:up' : 'D:no G:no As:up', 0], title: ['D:a A:b', 2], strip: [TALL ? 'Bm:c G:d' : 'Bm:c G:d A:b', 2], darkroom: [TALL ? 'Em:e As:g' : 'Em:e G:d As:g', 1], cuts: ['D:a A:b Bm:f', 3],
-  table: [TALL ? 'G:d A:b' : 'G:d D:a A:b', 2], line: ['Em:e As:g', 2], letter: [TALL ? 'D:a Bm:c As:g' : 'D:a Bm:c G:d As:g', 1], finale: ['As:no D:a G:d D:z', 3],
-};
-
-export default K => {
-  const { S, N, BEAT, BAR, DURATION, rng, lerp, piano, bell, pad, bass, kick, snare, hat, crash, flute, whoosh, hum, toll, boom, tone, burst, rev, sfx, gain, filt, play } = K, r = rng(64);
-  // ---- 음악 ----
-  for (const [id, [plan, lv]] of Object.entries(PLAN)) { const [b0] = barsOf(id); plan.split(' ').forEach((x, i) => {
-    const [ch, mo] = x.split(':'), [root, notes, arp] = CH[ch], t = (b0 + i) * BAR, count = id === 'finale' && !i, last = id === 'finale' && i === 3, L = count ? 0 : lv, soft = id === 'letter';
-    pad(t, BAR, notes, lerp(.020, .030, L / 3), { f0: 420 + L * 160, f1: count ? 2600 : 800 + L * 420, atk: 1 }); pad(t, BAR, [notes[0] + 12, notes[2] + 12], .009, { f0: 1200, f1: 2400, type: 'triangle', atk: 1.2 });
-    bass(t, root, L ? .20 : .13, BAR * .98, 'sine'); if (L > 1 && !last) { bass(t + BEAT * 1.5, root + 12, .10, BEAT * .5); bass(t + BEAT * 2, root, .16, BEAT * 1.9, 'sine'); }
-    if (L && !last) for (let j = 0; j < 8; j++) bell(t + j * BEAT / 2, arp[j] + 12, (j % 4 ? .017 : .026) * (soft ? .7 : 1) * lerp(.85, 1.15, r())); else for (const [q, j] of last ? [[0, 0], [.5, 2], [1, 3], [1.5, 4]] : [[1, 4], [2.5, 2]]) bell(t + q * BEAT, arp[j] + 12, .026);
-    for (const [b, len, m] of M[mo]) { piano(t + b * BEAT, m, soft ? .30 : L > 2 ? .34 : .27); if (len > 1) piano(t + b * BEAT, m - 12, .11); if (L > 2) { flute(t + b * BEAT, m, .030, len * BEAT * .95); piano(t + b * BEAT, m + 12, .10); } }
-    if (L) { piano(t, root + 12, .16); piano(t + BEAT * 2, notes[1], .10); }
-    if (L > 1 && !last) { kick(t, .5); kick(t + BEAT * 2.5, .28); snare(t + BEAT * 2, L > 2 ? .15 : .08); for (let j = 1; j < 8; j += L > 2 ? 1 : 2) hat(t + j * BEAT / 2, j % 2 ? .020 : .012); } if (L > 2 && !last) { kick(t + BEAT, .26); kick(t + BEAT * 3, .3); snare(t + BEAT * 3.75, .06); }
-  }); }
-  crash(S.title, .10); crash(S.cuts, .12); crash(S.finale + BAR, .16);
-  for (let i = 0; i < 8; i++) snare(S.cuts - BEAT * (1 - i / 8), .02 + i * .009); // 도약 직전
-
+export default function space(K) {
+  recess(K, 'space');
+  const { S, N, BEAT, BAR, DURATION, rng, lerp, whoosh, hum, toll, boom, tone, burst, rev, sfx, gain, filt, play } = K, r = rng(64);
   // ---- 효과음 ----
   const kS = TALL ? 1.7 : 1, thump = (t, v) => { tone(t, 150, 38, .5 * v, .3, sfx); burst(t, 1800, .7, .20 * v, .09); burst(t, 3200, .6, .10 * v, .4, rev); };
   /** 유리알 같은 반짝임 한 알 */
@@ -52,4 +22,4 @@ export default K => {
   const F = S.finale, mid = F + BAR; for (const i of [0, 1, 2]) { tone(F + i * BEAT, 988, 986, .15, .16, sfx); spark(F + i * BEAT, 1976, .03, .4); tone(F + i * BEAT, 90, 48, .3, .22, sfx); } whoosh(F + 1.5, mid + .02, .16, 180, 7000); boom(mid, 1); toll(mid, .16, 146.83); toll(F + BAR * 3, .10, 146.83);
   for (let i = 0; i < 60; i++) { const u = r(); spark(mid + u * 1.15, lerp(1100, 3500, u) * lerp(.8, 1.2, r()), .004 + u * .006, .12); } for (const t of [3.75, 4.375, 5, 6.25, 7.5]) { whoosh(F + t, F + t + .8, .035, 5200, 1300); spark(F + t, 2349, .02, .6); } whoosh(F + 4.3, F + 5.2, .07, 400, 3600); hum(mid, DURATION - .8, .09, 90);
   const air = gain(.007, sfx); play(N, 0, filt('lowpass', 900, .3, air), { loop: true });
-};
+}

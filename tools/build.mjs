@@ -1,9 +1,10 @@
+import { CLASS } from '../src/classroom.js';
 // npm run build → 선택 화면과 가로·세로 앱을 각각 HTML 파일 하나로 만든다. 사진·글꼴·소리 파일은 들어가지 않는다
 import { gzipSync } from 'zlib';
 import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'fs'; import { bundle, choose } from './bundle.mjs';
 // PPT 라이브러리에 들어 있는 대체용 그림 두 장(깨진 사진·재생 버튼)은 쓰지 않으므로 뺀다
 const noImages = { name: 'no-images', setup: b => b.onLoad({ filter: /pptxgen\.es\.js$/ }, a => ({ contents: readFileSync(a.path, 'utf8').replace(/^const (IMG_BROKEN|IMG_PLAYBTN) = '[^']*'/gm, "const $1 = ''"), loader: 'js' })) };
-const demo = Array.from({ length: 12 }, (_, i) => ({ code: String(i + 1).padStart(2, '0') })), DECK = `<script id="deck" type="application/json">${JSON.stringify({ photos: demo })}</script>`, inputs = new Set();
+const demo = CLASS.map(code => ({code})), DECK = `<script id="deck" type="application/json">${JSON.stringify({ photos: demo })}</script>`, inputs = new Set();
 async function make(page, entry, tall, deck, outs) {
   const { outputFiles, metafile } = await bundle(entry, { tall, metafile: true, plugins: [noImages], minify: true, format: 'iife', target: 'es2022', write: false, legalComments: 'none' });
   // Three.js의 내장 GLSL 소스에서 줄 끝 공백과 혼합 들여쓰기만 정리한다.

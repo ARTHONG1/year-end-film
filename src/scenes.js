@@ -108,7 +108,9 @@ function strip(ctx) {
 }
 // 4. 암실: 하얀 인화지 위로 사진이 떠오른다
 function darkroom(ctx) {
-  const { scene, cam } = base(ctx, { clear: '#050001', envK: .05 }), first = ctx.pick(0), ps = tall(first) ? [first, ctx.pick(1)] : [first], w = ps.length > 1 ? 11 : 22.4;
+  const { scene, cam } = base(ctx, { clear: '#050001', envK: .05 }), first = ctx.pick(0), second = ctx.pick(1);
+  // 가로 사진 뒤에 세로 사진이 와도 두 번째 사진을 쟁반 안에 온전히 보여 준다.
+  const ps = first === second && !tall(first) ? [first] : [first, second], w = ps.length > 1 ? (ps.some(tall) ? 11 : 13) : 22.4;
   const bench = plane(240, 200, new THREE.MeshStandardMaterial({ color: '#2a2220', roughness: .7 })); bench.rotation.x = -Math.PI / 2; bench.position.y = -1.2; scene.add(bench);
   const tm = new THREE.MeshPhysicalMaterial({ color: '#d9d2c8', roughness: .35, clearcoat: .5 }), box = (a, b, c, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(a, b, c), tm); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; scene.add(m); };
   box(33, .4, 21, 0, -1, 0); for (const s of [-1, 1]) { box(.6, 2.6, 21.6, s * 16.5, 0, 0); box(33.6, 2.6, .6, 0, 0, s * 10.6); }

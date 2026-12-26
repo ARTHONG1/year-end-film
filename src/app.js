@@ -1,19 +1,20 @@
+import { example, filmText } from './classroom.js';
 import { Film } from './film.js';
 import { renderAudio, mixdown, peaks } from './audio.js';
 import { exportMp4, SaveError } from './export.js';
 import { exportPptx } from './pptx.js';
 import { FPS, SCENES } from './util.js';
-import { DEMO, paint, forgetDemo } from './demo.js';
+import { isDemo, paint, forgetDemo } from './demo.js';
 import * as store from './store.js';
-import { LIST, known, cards } from './themes/list.js';
+import { LIST, known, cards, tracks as trackNames } from './themes/list.js';
 import { themeOf } from './themes/all.js';
 
 const SRC = '<!doctype html>\n' + document.documentElement.outerHTML; // 내용만 갈아 끼워 다시 저장하려고 처음 모습을 보관한다
 const $ = id => document.getElementById(id), MAX = 60, SIDE = 2048, OPEN = '<script id="deck" type="application/json">';
-const deck = JSON.parse($('deck').textContent), day = new Date(), lastDay = `${day.getFullYear() - (day.getMonth() < 2 ? 1 : 0)}-12-31`; // 1, 2월에 열면 막 지나간 해를 돌아본다
+const deck = JSON.parse($('deck').textContent);
 
-const T = { name: '우리 가족', school: '열두 달의 기록', date: lastDay, from: '하늘', message: '별일 없던 하루들이\n사진 속에 모여\n한 해가 되었네.\n함께라서 참 따뜻했어.\n새해에도 잘 부탁해!', big: '올 한 해', end: '새해 복 많이 받아', cap0: '참 좋았던 날', cap1: '우리 함께', cap2: '고마워', cap3: '우리 가족', line0: '올해도 수고했어', line1: '많이 웃었지', line2: '새해에도 함께', line3: '사랑해', ...deck.text };
-const LABEL = { name: ['영상의 주인공', 20], school: ['작은 제목', 24], date: ['한 해의 마지막 날'], from: ['보내는 사람', 20], message: ['편지', 400], big: ['큰 제목', 8], end: ['마지막 인사', 16] };
+const T = { ...example, ...deck.text };
+const LABEL = { name: ['학년·반', 20], school: ['학교 이름', 24], date: ['영상 날짜'], from: ['편지 쓴 사람', 20], message: ['편지', 400], big: ['큰 제목', 8], end: ['마지막 인사', 16] };
 const label = k => LABEL[k] ?? [`${theme.capWord ?? '폴라로이드'} ${+k.at(-1) + 1}에 쓸 말`, 14], title = s => theme.labels?.[s.id] ?? s.label;
 const FIELDS = { camera: ['date'], title: ['big', 'name', 'school', 'date'], strip: [], darkroom: [], cuts: ['date'], table: ['cap0', 'cap1', 'cap2', 'cap3', 'date'], line: ['line0', 'line1', 'line2', 'line3'], letter: ['name', 'message', 'from', 'date'], finale: ['end', 'name', 'school', 'date'] };
 const usedBy = k => Object.keys(FIELDS).filter(id => FIELDS[id].includes(k));
@@ -52,7 +53,7 @@ if (deck.text) { $('lead').textContent = [T.school, T.name].map(s => s.trim()).f
 // 사진과 글, 빼 둔 장면, 고른 음악은 그대로 두고 장면만 새로 만든다
 let want = theme.id, turning = false; const marked = [cards($('themes'), id => turn(id)), cards($('themes2'), id => { $('looks').close(); turn(id); }, true)];
 function wear(id) { // 이름과 표시를 지금 테마에 맞춘다
-  const item = LIST.find(x => x.id === id); $('heading').textContent = item.name; document.documentElement.style.setProperty('--amber', item.tone);
+  const item = LIST.find(x => x.id === id); $('heading').textContent = item.name; $('trackTitle').textContent = deck.text ? '' : `　♪ ${trackNames[id]}`; document.documentElement.style.setProperty('--amber', item.tone);
   if (theme.id !== id) { theme = themeOf(id); tracks = {}; stale(); } $('look').textContent = `테마: ${item.name}`; $('fields').dataset.for = ''; marked.forEach(f => f(id));
   if (!deck.id && location.protocol.startsWith('http')) { history.replaceState(null, '', '#' + id); $('other').href = '../#' + id; }
 }
@@ -182,7 +183,7 @@ async function flush(ids = [...todo]) {
   clearTimeout(timer); if (!ids.length || !film.ready) return; ids.forEach(i => todo.delete(i)); film.deck.data = data(); await film.rebuild(ids); thumbs(ids); if (!playing && !live) show(pos);
   if (todo.size) { clearTimeout(timer); timer = setTimeout(flush, 350); } else document.documentElement.dataset.built = (+document.documentElement.dataset.built || 0) + 1;
 }
-function data() { const v = k => T[k].trim(), [y, m, d] = (v('date') || lastDay).split('-'); return { name: v('name'), school: v('school'), from: v('from'), message: v('message') || '올 한 해도 정말 고마웠어!', big: v('big'), end: v('end'), year: String(y - (m <= 2 ? 1 : 0)), next: String(+y + (m <= 2 ? 0 : 1)), date: `'${y.slice(-2)} ${m} ${d}`, caps: [0, 1, 2, 3].map(i => v('cap' + i)), lineCaps: [0, 1, 2, 3].map(i => v('line' + i)) }; }
+const data = () => filmText(T);
 
 // ---------- 화면에서 바로 바꾸기 ----------
 const pct = v => Math.min(1, Math.max(0, v)), here = () => { if (at) return at; const { s, t } = film.locate(pos); return { id: s.id, t }; };
@@ -407,7 +408,7 @@ function shelf(works) { // 첫 화면에 보관한 작업을 보여 준다. 이�
   $('kept').replaceChildren(...l.map((w, i) => { const li = el('li', {}, el('span', { textContent: `${day2(w.at)} ${clock2(w.at)} · 넣은 사진 ${w.count}장` }), el('button', { type: 'button', className: i ? 'btn' : 'btn main', textContent: '이어서 하기', onclick: () => resume(w) }), el('button', { type: 'button', className: 'btn', textContent: '지우기', onclick: async () => { if (!await sure(`${day2(w.at)} ${clock2(w.at)}에 보관한 작업이에요. 넣은 사진은 ${w.count}장이에요. 되돌릴 수 없어요.`)) return; try { await store.drop(w.id); shelf(await survey()); } catch (e) { console.error(e); $('lead').textContent = '지우지 못했어요. 다시 눌러 주세요.'; } } })); return li; }));
 }
 async function fill(d, tell) { // 저장된 HTML이나 보관한 작업에서 사진과 배치를 되살린다
-  const list = []; for (const [i, p] of d.photos.entries()) { tell(i / d.photos.length); const own = !DEMO.includes(p.code), bytes = own && (p.bytes ?? new Uint8Array(await (await fetch(p.src)).arrayBuffer())); list.push(Object.assign(own ? await toPhoto(new Blob([bytes]), { fx: p.fx, fy: p.fy, bytes, key: p.key }) : framed(paint(p.code), p.fx, p.fy), { code: own ? undefined : p.code, mine: own && (p.mine ?? true), solo: !!p.solo })); await rest(); }
+  const list = []; for (const [i, p] of d.photos.entries()) { tell(i / d.photos.length); const own = !isDemo(p.code), bytes = own && (p.bytes ?? new Uint8Array(await (await fetch(p.src)).arrayBuffer())); list.push(Object.assign(own ? await toPhoto(new Blob([bytes]), { fx: p.fx, fy: p.fy, bytes, key: p.key }) : framed(paint(p.code), p.fx, p.fy), { code: own ? undefined : p.code, mine: own && (p.mine ?? true), solo: !!p.solo })); await rest(); }
   photos = list; pins = {}; for (const [k, o] of Object.entries(d.pins ?? {})) pins[k] = Object.fromEntries(Object.entries(o).map(([i, n]) => [i, photos[n]])); film.off = new Set(d.off ?? []); lists = layout();
 }
 async function resume(w) {
@@ -452,7 +453,7 @@ $('retry').onclick = () => { leaving = true; location.reload(); };
   try {
     wear(theme.id); film = new Film($('view'), theme); await fill(deck, k => wait('사진을 꺼내고 있어요', k * .4));
     reel(); await film.load({ data: data(), list: id => lists[id] }, k => wait('장면을 만들고 있어요', .4 + k * .6));
-    thumbs(SCENES.map(s => s.id)); if (deck.music) await setMusic(deck.music.src, deck.music.name, deck.music); else jam(); wait(null); lock(false); cur = film.active.find(s => s.id === 'title')?.id ?? film.active[0].id; panel(); reel(); await survey().then(shelf).catch(e => { console.warn(e); face2({ ok: false }); }); loading = false; overture(); note('화면에서 사진이나 글자를 누르면 바로 바꿀 수 있어요. 사진, 사진 폴더, 음악 파일은 끌어다 놓아도 돼요.'); document.documentElement.dataset.ready = 1;
+    thumbs(SCENES.map(s => s.id)); if (deck.music) await setMusic(deck.music.src, deck.music.name, deck.music); else jam(); wait(null); lock(false); cur = film.active.find(s => s.id === 'title')?.id ?? film.active[0].id; panel(); reel(); await survey().then(shelf).catch(e => { console.warn(e); face2({ ok: false }); }); loading = false; overture(); note('사진 추가로 예시를 한꺼번에 바꿔 보세요. 반 이름과 편지는 해당 장면에서 고칠 수 있어요.'); document.documentElement.dataset.ready = 1;
     sound().catch(e => console.error(e)); // 음악은 화면을 보는 동안 만들어 둔다
   } catch (e) { console.error(e); await dead(); }
 })();

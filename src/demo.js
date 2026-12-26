@@ -1,4 +1,6 @@
-// 예시 사진 12장. 사진 파일 없이 앱을 열 때 그 자리에서 그린다.
+import { CLASS } from './classroom.js';
+import { album } from './album.js';
+// 이전 작업에 들어 있는 예시 사진 12장. 사진 파일 없이 앱을 열 때 그 자리에서 그린다.
 import { F, mk } from './util.js';
 let seed = 1;
 const R = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -261,5 +263,6 @@ const P = {
     snowfall(g, w, h, 520, 10); glow(g, w * .6, h * .56, w * .6, 'rgba(255,190,130,1)', .35); finish(g, w, h, { vig: .3 }); return c;
   },
 };
-export const DEMO = Object.keys(P).sort();
-export const paint = id => { seed = 1000 + Number(id) * 77; return P[id](); };
+export const DEMO = CLASS;
+export const isDemo = id => CLASS.includes(id) || Object.hasOwn(P, id);
+export const paint = id => { if (CLASS.includes(id)) return album(CLASS.indexOf(id)+1); seed = 1000 + Number(id) * 77; return P[id](); };

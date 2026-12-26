@@ -1,3 +1,4 @@
+import { CLASS, filmText } from './classroom.js';
 import { LIST, known, cards } from './themes/list.js';
 import { themeOf } from './themes/all.js';
 import { Film } from './film.js';
@@ -27,8 +28,7 @@ function start() {
 function init() {
   if (!canvas.getContext('webgl2', { alpha:false, preserveDrawingBuffer:true, powerPreference:'high-performance' })) throw Error('WebGL2');
   film = new Film(canvas, themeOf(wanted));
-  const day = new Date(), year = day.getFullYear() - (day.getMonth() < 2 ? 1 : 0);
-  film.deck = { list:() => film.deck.photos, data:{ year:String(year), next:String(year+1), date:`'${String(year).slice(-2)} 12 31`, name:'우리 가족', school:'열두 달의 기록' } };
+  film.deck = { list:() => film.deck.photos, data:filmText() };
 }
 function frame(now) {
   try {
@@ -37,7 +37,7 @@ function frame(now) {
     if (restore) { forgetProps(); film.theme.forget?.(); film.setup(); restore = false; }
     if (active !== wanted) {
       film.drop(scene.id); film.theme.forget?.(); film.theme = themeOf(wanted);
-      const c = paint(({chalk:'04',popup:'02',train:'03',space:'09'})[wanted] ?? '01');
+      const c = paint(CLASS[({chalk:0,popup:3,train:10,space:8})[wanted] ?? 11]);
       film.deck.photos = [{canvas:c, aspect:c.width/c.height, fx:.5, fy:.42}];
       film.build(scene.id); film.scenes[scene.id].showcase = true;
       active = wanted; age = slow = 0; low = false;
