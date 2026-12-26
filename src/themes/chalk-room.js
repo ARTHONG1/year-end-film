@@ -21,10 +21,19 @@ export function slate({ seed = 0, wipe } = {}) {
     s.fragmentShader = `varying vec2 vP; uniform float uN, uS, uT; ${wipe ? 'uniform vec4 wA; uniform vec3 wB;' : ''} ${GLSL_NOISE}\n` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       float n = fbm(vP*.07+uS), w = fbm(vec2(vP.x*.045+n*1.5, vP.y*.24+vP.x*.03)+uS*1.7), streak = vn(vec2(vP.x*.09+n*2., vP.y*2.1+vP.x*.25)+uS*3.), fine = .5*vn(vP*vec2(2.4,16.))+.5*vn(vP*11.);
       vec3 g = mix(vec3(.017,.060,.043), vec3(.034,.105,.076), n); g += vec3(.050,.064,.055)*(smoothstep(.40,.78,w)*.6+streak*streak*.42*smoothstep(.3,.62,n))*(.5+fine);
+      // 지우개가 원을 그리며 밀어낸 분진과 눌려 매끈해진 부분은 빛을 다르게 받는다.
+      float arc = length((vP-vec2(-15.+uS,34.))*vec2(.66,1.));
+      float swath = vn(vec2(arc*1.65,vP.x*.09)) * smoothstep(.36,.71,w);
+      float powder = clamp(.54*swath+.28*streak+.18*fine,0.,1.);
+      g += vec3(.068,.075,.07)*pow(powder,2.)*(.4+.9*fine);
       g = mix(g, mix(vec3(.010,.016,.050), vec3(.030,.034,.105), n)+vec3(.020,.022,.045)*smoothstep(.42,.8,w), uN); diffuseColor.rgb = g*(.9+.2*fine);
       ${wipe ? `float j = clamp(floor((wA.z-vP.y+(fine-.5)*.5)/wA.w), 0., 3.), u = (vP.x-wA.x)/(wA.y-wA.x); if(mod(j,2.) > .5) u = 1.-u;
       float s = uT-(wB.x+j*wB.y+u*wB.z)+(n-.5)*.12, film = exp(-max(s,0.)*2.6)*(.35+.65*streak)*(.4+.8*fine)*.8, on = 1.-smoothstep(0.,.05,s);
-      diffuseColor.rgb = mix(vec3(.72,.74,.70), diffuseColor.rgb, on); diffuseColor.a = max(on, film*step(0.,s)); if(diffuseColor.a < .01) discard;` : ''}`); };
+      diffuseColor.rgb = mix(vec3(.72,.74,.70), diffuseColor.rgb, on); diffuseColor.a = max(on, film*step(0.,s)); if(diffuseColor.a < .01) discard;` : ''}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = mix(.51,.96,powder);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        vec2 pits = vec2(dFdx(fine),dFdy(fine)); normal = normalize(normal + vec3(pits*.24,0.));`); };
   return m;
 }
 /** 지우개가 (x, y)를 지나는 때. 셰이더의 계산과 같다 */
@@ -32,7 +41,16 @@ export const wipedAt = ({ x0, x1, top, row, at, step, dur }) => (x, y) => { cons
 
 const plank = (w, h, d, x, y, z) => { const g = new THREE.BoxGeometry(w, h, d), p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) { const a = w > h ? p.getX(i) : p.getY(i), b = (w > h ? p.getY(i) : p.getX(i)) + p.getZ(i); u.setXY(i, b / 62 + .11 + y * .003, a / 96); } g.translate(x, y, z); return g; };
 let gobo = null; export const forgetRoom = () => { gobo?.dispose(); gobo = null; }; // 창살 그림자는 한 번만 그린다
-const pane = () => gobo ??= (() => { const [c, g] = mk(512, 512); g.fillStyle = '#6d6a72'; g.fillRect(0, 0, 512, 512); g.filter = 'blur(5px)'; g.fillStyle = '#fff'; for (let j = 0; j < 4; j++) for (let i = 0; i < 3; i++) g.fillRect(20 + i * 162, 14 + j * 126, 148, 112); return tex(c); })();
+const pane = () => gobo ??= (() => { const [c, g] = mk(512, 512); g.fillStyle = '#6d6a72'; g.fillRect(0, 0, 512, 512); g.filter = 'blur(3.2px)'; g.fillStyle = '#fff'; for (let j = 0; j < 4; j++) for (let i = 0; i < 3; i++) g.fillRect(20 + i * 162, 14 + j * 126, 148, 112);
+  // 유리창 가까이에 있는 잎들만 선명하게 남는다.
+  const r = rng(338); g.fillStyle = 'rgba(35,46,55,.39)';
+  for (let i=0;i<46;i++) {
+    const x = r()*570, y = r()*180 + 295 - .32*x;
+    g.filter = `blur(${3+r()*6}px)`; g.beginPath();
+    for (let j=0;j<6;j++) { const a=r()*6.28; g.moveTo(x,y); g.ellipse(x+20*Math.cos(a),y+24*Math.sin(a),15,5,a,0,6.29); }
+    g.fill();
+  }
+  return tex(c); })();
 
 /** 칠판이 걸린 교실 한 벽. view: 틀이 화면에 들어오는 장면이면 틀과 받침까지 만든다 */
 export function room(ctx, { envK = .46, sun = 3.6, sunC = '#ffdcae', fill = 1.5, fillC = '#e6ebff', rim = true, seed = 0, w = BW, h = BH, x = 0, y = 0, motes = true, desk = false, clear = '#1a120c' } = {}) {

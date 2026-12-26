@@ -6,7 +6,8 @@ const noImages = { name: 'no-images', setup: b => b.onLoad({ filter: /pptxgen\.e
 const demo = Array.from({ length: 12 }, (_, i) => ({ code: String(i + 1).padStart(2, '0') })), DECK = `<script id="deck" type="application/json">${JSON.stringify({ photos: demo })}</script>`, inputs = new Set();
 async function make(page, entry, tall, deck, outs) {
   const { outputFiles, metafile } = await bundle(entry, { tall, metafile: true, plugins: [noImages], minify: true, format: 'iife', target: 'es2022', write: false, legalComments: 'none' });
-  const js = outputFiles[0].text.replaceAll('</script', '<\\/script'), shell = choose(readFileSync(page, 'utf8'), tall); if (/\{\{|\}\}/.test(shell)) throw new Error(page + ': 고르지 않은 자리가 남아 있습니다');
+  // Three.js의 내장 GLSL 소스에서 줄 끝 공백과 혼합 들여쓰기만 정리한다.
+  const js = outputFiles[0].text.replace(/[ \t]+$/gm, '').replace(/^ +(?=\t)/gm, '').replaceAll('</script', '<\\/script'), shell = choose(readFileSync(page, 'utf8'), tall); if (/\{\{|\}\}/.test(shell)) throw new Error(page + ': 고르지 않은 자리가 남아 있습니다');
   const html = shell.replace('<!--SCRIPTS-->', () => `${deck}<script>${js}</script>`);
   const bad = html.match(/url\((?!data:,|\$\{)[^)]{0,60}|data:(?:font|image|audio)\/[^"\'`]{200}/g); if (bad) throw new Error('파일이 섞여 있습니다: ' + bad[0].slice(0, 80));
   for (const f of outs) writeFileSync(f, html); Object.keys(metafile.inputs).forEach(f => inputs.add(f)); console.log(outs.join(' = '), (Buffer.byteLength(html) / 1e6).toFixed(2) + 'MB · 전송', (gzipSync(html).length / 1e6).toFixed(2) + 'MB');

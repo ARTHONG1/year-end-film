@@ -1,20 +1,19 @@
-// 고를 수 있는 컨셉. 첫 화면도 이 목록을 쓰므로 3D 코드는 여기서 부르지 않는다
-import film from './cards/film.js'; import chalk from './cards/chalk.js'; import popup from './cards/popup.js'; import train from './cards/train.js'; import space from './cards/space.js';
-import { inked } from '../glyph.js';
+// 선택 화면과 편집기에서 같은 이름·색·선 그림을 쓴다.
 export const LIST = [
-  { id: 'film', name: '필름 카메라', line: '필름과 암실, 인화지로 돌아보는 한 해', card: film },
-  { id: 'chalk', name: '칠판', line: '교실 칠판에 분필로 그리는 한 해', card: chalk },
-  { id: 'popup', name: '팝업북', line: '책장을 넘기면 종이로 일어서는 한 해', card: popup },
-  { id: 'train', name: '밤기차', line: '눈 내리는 밤을 달려 새해에 닿는 기차', card: train },
-  { id: 'space', name: '우주여행', line: '사진이 별이 되는 우주를 지나는 여행', card: space },
-];
-export const known = id => LIST.some(x => x.id === id) ? id : 'film'; // 컨셉이 없던 때 저장한 작업은 필름으로 연다
-/** 컨셉 그림 한 장 */
-export function art(card, w, h) { const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), draw = () => { const g = inked(c.getContext('2d')); g.save(); card(g, w, h); g.restore(); }; draw(); c.addEventListener('contextrestored', draw); return c; }
-/** 컨셉 카드를 채운다. more면 설명도 적는다. 돌려주는 함수로 지금 고른 것과 준비된 정도(0..1)를 표시한다 */
+  ['film','필름 카메라','필름과 암실, 인화지로 돌아보는 한 해','ANALOG','#ff896d','M3 12h8l2-4h8l2 4h6v14H3z M6 9h3M6 16h2 M22 19a6 6 0 1 1-12 0 6 6 0 1 1 12 0 M13 19a3 3 0 0 1 3-3'],
+  ['chalk','칠판','노을이 드는 교실에 남긴 분필 편지','AFTER SCHOOL','#85debc','M3 7h26v17H3z M1 25h30 M20 21h6v3h-6z M7 17q5-10 4-3t6-1q-1 8 5 1'],
+  ['popup','팝업북','책장을 넘길 때마다 피어나는 종이 풍경','PAPER WORLD','#ffca78','M16 14Q11 10 3 11v14q8-1 13 3 5-4 13-3V11q-8-1-13 3v14 M10 3l1 3 3 1-3 1-1 3-1-3-3-1 3-1z M21 3v5m-2.5-2.5h5'],
+  ['train','밤기차','눈 내리는 밤을 달려 새해에 닿는 기차','MIDNIGHT EXPRESS','#8ecbff','M7 20V9q0-5 9-5t9 5v11q0 3-3 3H10q-3 0-3-3z M7 15h18M8 9h16M16 9v6 M11 19h1m8 0h1 M11 23l-5 6m15-6 5 6M9 26h14'],
+  ['space','우주여행','지구의 새벽을 지나 사진이 별이 되는 여행','IN ORBIT','#c2abff','M26 17a10 10 0 1 1-10-10M7 15C-4 24 3 28 18 21S33 8 26 11M24 2l1.5 4.5L30 8l-4.5 1.5L24 14l-1.5-4.5L18 8l4.5-1.5z'],
+].map(([id,name,line,title,tone,path]) => ({ id,name,line,title,tone,path }));
+export const known = id => LIST.some(x => x.id === id) ? id : 'film';
 export function cards(ul, choose, more = false) {
-  const all = LIST.map(({ id, name, line, card }) => {
-    const c = art(card, 480, 300), b = Object.assign(document.createElement('button'), { type: 'button', onclick: () => choose(id) }), li = document.createElement('li'), s = document.createElement('span'), bar = document.createElement('i'); b.dataset.theme = id; s.textContent = name; b.append(c, bar, s); if (more) b.append(Object.assign(document.createElement('small'), { textContent: line })); li.append(b); return [id, b, bar, li];
-  }); ul.replaceChildren(...all.map(a => a[3]));
-  return (now, k = 0) => { for (const [id, b, bar] of all) { b.setAttribute('aria-pressed', id === now); bar.style.transform = `scaleX(${id === now ? k : 0})`; } };
+  const all = LIST.map(({ id, name, line, path, tone }) => {
+    const b = Object.assign(document.createElement('button'), { type:'button', onclick:() => choose(id) });
+    b.dataset.theme = id; b.style.setProperty('--tone', tone);
+    b.innerHTML = `<svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg><span>${name}</span><i></i>`;
+    if (more) b.append(Object.assign(document.createElement('small'), { textContent:line }));
+    const li = document.createElement('li'); li.append(b); ul.append(li); return b;
+  });
+  return (now, k = 0) => { for (const b of all) { const active = b.dataset.theme === now; b.setAttribute('aria-pressed', active); b.querySelector('i').style.transform = `scaleX(${active ? k : 0})`; } };
 }

@@ -45,6 +45,7 @@ function camera(ctx) {
       const t = t0 * S, k = inOut(lin(0, 5, t)), go = sm(5.5, 7.7, t), up = sm(.6, 5.6, t), dir = toward(pick2(-10, -4), e + lerp(-4.2, .75, up)); tick(t); U.sun.value.set(...dir); U.sunK.value = up; sun.position.set(...dir.map(v => v * 80)); sun.intensity = 5.5 * up; sky.intensity = lerp(.35, 1.5, up);
       look(cam, mixV(mixV([-2.4, -1, Z + 5.5], [0, 0, Z], k), [-.5, .4, pick2(6, 8)], go * go), mixV([lerp(-1.2, 0, k), 0, 0], [-1.4, .3, -12], go), T, .9, lerp(-.05, 0, k));
       const c = outCubic(lin(.3, 4.4, t)); ph.position.set(hx + (1 - c) * 5 + go * go * 5, hy - (1 - c) * 4.6 + Math.sin(T * .9) * .07, Z - D + (1 - c) * 3); ph.rotation.set((1 - c) * 1.5 + Math.sin(T * .7) * .025, (1 - c) * -2.3 + Math.sin(T * .55) * .05, (1 - c) * .8 - .025 + Math.sin(T * .5) * .012); ph.userData.set(lerp(.5, 1, sm(1, 3.4, t)), lerp(.3, 1, up)); cap.material.opacity = sm(3, 3.9, t);
+      if (this.showcase) ph.visible = false; // 패널 밝기 갱신이 끝난 뒤 사진만 가린다.
       return fx({ fade: sm(0, 1.1, t), bloom: .2, sun: dir.map(v => v * 380), rays: .2 * up, flare: .3 * up });
     },
   };

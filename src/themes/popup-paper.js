@@ -62,7 +62,7 @@ export function stage(ctx, { wall = '#15131b', top = '#2c2630', y = -2, key = '#
   const o = base(ctx, { fov: TALL ? 42 : 35, clear: wall, envK }), { scene } = o; scene.fog = new THREE.Fog(wall, ...fog);
   const s = new THREE.SpotLight(key, k, 0, angle, .75, 0); s.position.set(...from); s.target.position.set(...at); s.castShadow = true; s.shadow.mapSize.set(2048, 2048); s.shadow.radius = blur; s.shadow.bias = -.0004; s.shadow.normalBias = .06; const D = Math.hypot(...from.map((v, i) => v - at[i])); s.shadow.camera.near = D * .3; s.shadow.camera.far = D * 2.4; scene.add(s, s.target);
   const f = new THREE.DirectionalLight(fill, .7); f.position.set(-from[0] * 1.2, from[1] * .5, from[2] * .7); scene.add(f);
-  const w = new THREE.Mesh(new THREE.PlaneGeometry(460, 460), new THREE.MeshStandardMaterial({ map: wood(), color: top, roughness: .62 })); w.rotation.x = -Math.PI / 2; w.position.y = y; w.receiveShadow = true; scene.add(w);
+  const w = new THREE.Mesh(new THREE.PlaneGeometry(460, 460), new THREE.MeshStandardMaterial({ map: wood(), bumpMap: wood(), bumpScale:.45, color: top, roughness: .58 })); w.rotation.x = -Math.PI / 2; w.position.y = y; w.receiveShadow = true; scene.add(w);
   return { ...o, light: s, fill: f, table: w };
 }
 
@@ -72,11 +72,31 @@ const plate = (w, h, mat) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(
 export function printed(w, h, draw, s = 34) { const k = Math.min(s, 2048 / Math.max(w, h)), [c, g] = mk(Math.ceil(w * k), Math.ceil(h * k)); g.scale(k, k); draw(g, w, h); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'multiply'; g.fillStyle = g.createPattern(fibre().image, 'repeat'); g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over'; return c; }
 /** 천으로 싼 책. 가로판은 책등이 가운데라 좌우로 펼치고, 세로판은 책등이 뒤에 있어 뒤판이 배경처럼 선다. set(펼친 각) */
 export function book(scene, { w, d, T = 1.5, tall = d, cloth: cc = '#23305a', draw, foil, env }) {
-  const hw = TALL ? w : w / 2, cl = new THREE.MeshStandardMaterial({ map: cloth(), bumpMap: cloth(), bumpScale: 1.5, color: cc, roughness: .88 }), side = new THREE.MeshStandardMaterial({ map: edges(), roughness: .95 }), box = (a, b, c, m, x, y, z, G) => { const q = new THREE.Mesh(new THREE.BoxGeometry(a, b, c), m); q.position.set(x, y, z); q.castShadow = q.receiveShadow = true; G.add(q); return q; };
+  const hw = TALL ? w : w / 2, cl = new THREE.MeshPhysicalMaterial({ map: cloth(), bumpMap: cloth(), bumpScale: 1.5, color: cc, roughness: .85, sheen:.6, sheenColor:new THREE.Color(cc).multiplyScalar(2), sheenRoughness:.57 }), side = new THREE.MeshStandardMaterial({ map: edges(), bumpMap:edges(), bumpScale:.6, roughness: .9 }), box = (a, b, c, m, x, y, z, G) => { const q = new THREE.Mesh(new THREE.BoxGeometry(a, b, c), m); q.position.set(x, y, z); q.castShadow = q.receiveShadow = true; G.add(q); return q; };
+  // 책등을 따라 홈이 패인 종이와, 접힌 면 안쪽의 부드러운 가림 그림자.
+  const page = (i, D) => {
+    const map = tex(printed(hw, D, (g,a,b) => {
+      draw(g,a,b,i); g.save(); g.globalCompositeOperation='source-over'; g.globalAlpha=1;
+      const depth = (TALL ? b : a)*.095, pos = i ? 0 : (TALL ? b : a), e = pos+(i?depth:-depth);
+      const shade = TALL ? g.createLinearGradient(0,pos,0,e) : g.createLinearGradient(pos,0,e,0);
+      shade.addColorStop(0,'#35253770'); shade.addColorStop(.19,'#47313c34'); shade.addColorStop(.5,'#fffbeb25'); shade.addColorStop(1,'#fffbeb00');
+      g.fillStyle=shade; g.fillRect(0,0,a,b); g.restore();
+    }));
+    const bump = fibre().clone(); bump.repeat.set(hw/12,D/12); bump.needsUpdate=true;
+    const geo = new THREE.PlaneGeometry(hw-(TALL ? .8 : .4),D-(TALL ? .4 : .8),TALL?1:36,TALL?36:1);
+    const p = geo.attributes.position, uv = geo.attributes.uv;
+    for(let k=0;k<p.count;k++) {
+      const v = TALL ? 1-uv.getY(k) : uv.getX(k), d = (i?v:1-v)*(TALL?D:hw);
+      p.setZ(k, .105*d*Math.exp(-d*.95));
+    }
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map,bumpMap:bump,bumpScale:.48,roughness:.86}));
+    m.receiveShadow=true; return m;
+  };
   const half = (i, D) => { const G = new THREE.Group(), cx = TALL ? 0 : (i ? 1 : -1) * hw / 2, cz = TALL ? (i ? 0 : -D / 2) : 0; box(hw - (TALL ? .8 : .4), T, D - (TALL ? .4 : .8), side, cx - (TALL ? 0 : Math.sign(cx) * .2), -T / 2 - .01, cz, G); box(hw + (TALL ? .8 : .4), .42, D + (TALL ? .4 : .8), cl, cx + (TALL ? 0 : Math.sign(cx) * .2), -T - .22, cz, G); if (TALL) box(hw + .8, T, .3, cl, 0, -T / 2, i ? -D / 2 + .15 : -.15, G); else box(.3, T, D + .8, cl, Math.sign(cx) * .15, -T / 2, 0, G);
-    const m = plate(hw - (TALL ? .8 : .4), D - (TALL ? .4 : .8), new THREE.MeshStandardMaterial({ map: tex(printed(hw, D, (g, a, b) => draw(g, a, b, i))), roughness: .95 })); m.rotation.x = -Math.PI / 2; m.position.set(cx - (TALL ? 0 : Math.sign(cx) * .2), .01, cz); G.add(m); return G; };
+    const m = page(i,D); m.rotation.x = -Math.PI / 2; m.position.set(cx - (TALL ? 0 : Math.sign(cx) * .2), .01, cz); G.add(m); return G; };
   const A = half(1, d), B = half(0, TALL ? tall : d); if (TALL) B.position.z = -d / 2; scene.add(A, B);
-  const foils = (foil ?? []).map(f => { const fw = hw - 1, fh = (TALL ? tall : d) - 1, [c, g] = mk(Math.ceil(fw * 44), Math.ceil(fh * 44)); g.fillStyle = 'rgba(255,255,255,.012)'; g.fillRect(0, 0, c.width, c.height); g.scale(44, 44); g.fillStyle = g.strokeStyle = '#fff'; f(g, fw, fh); const m = plate(fw, fh, new THREE.MeshStandardMaterial({ map: tex(c), alphaTest: .45, color: '#f2c566', metalness: 1, roughness: .3, envMap: env, envMapIntensity: 1.7, emissive: '#6a4310', emissiveIntensity: .35 })), X = new THREE.Vector3(TALL ? 1 : -1, 0, 0), Y = new THREE.Vector3(0, 0, TALL ? 1 : -1); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, X.clone().cross(Y))); m.position.set(TALL ? 0 : -hw / 2, -T - .45, TALL ? -tall / 2 : 0); B.add(m); return m; });
+  const foils = (foil ?? []).map(f => { const fw = hw - 1, fh = (TALL ? tall : d) - 1, [c, g] = mk(Math.ceil(fw * 44), Math.ceil(fh * 44)); g.fillStyle = 'rgba(255,255,255,.012)'; g.fillRect(0, 0, c.width, c.height); g.scale(44, 44); g.fillStyle = g.strokeStyle = '#fff'; f(g, fw, fh); const m = plate(fw, fh, new THREE.MeshStandardMaterial({ map: tex(c), alphaTest: .45, color: '#ffcf74', metalness: 1, bumpMap:cloth(), bumpScale:.25, roughness: .24, envMap: env, envMapIntensity: 1.7, emissive: '#6a4310', emissiveIntensity: .35 })), X = new THREE.Vector3(TALL ? 1 : -1, 0, 0), Y = new THREE.Vector3(0, 0, TALL ? 1 : -1); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, X.clone().cross(Y))); m.position.set(TALL ? 0 : -hw / 2, -T - .45, TALL ? -tall / 2 : 0); B.add(m); return m; });
   return { A, B, foils, set(a) { if (TALL) B.rotation.x = Math.PI - a; else B.rotation.z = a - Math.PI; } };
 }
 /** 책장 바탕: 색, 두 줄 테두리, 접힌 쪽의 그늘 */

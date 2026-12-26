@@ -29,9 +29,16 @@ function frost(p, w, h, seed) {
   const U = { map: { value: p.tex ??= tex(p.canvas) }, g: { value: 0 }, a: { value: w / h }, s: { value: seed } }, geo = coverUV(new THREE.PlaneGeometry(w, h), p, w / h), m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, vertexShader: `varying vec2 v, q; void main(){ v = uv; q = position.xy/vec2(${w.toFixed(3)}, ${h.toFixed(3)})+.5; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`, fragmentShader: `varying vec2 v, q; uniform sampler2D map; uniform float g, a, s; ${GLSL_NOISE}
     vec2 P(float i){ return vec2(mod(i,2.) < .5 ? .06 : .94, 1.02-i*.148); }
     void main(){ vec2 r = vec2(q.x*a, q.y); float d = 9., n = fbm(r*9.+s); for(int j=0;j<7;j++){ float i = float(j), k = clamp(g*7.6-i, 0., 1.); if(k <= 0.) break; vec2 A = P(i), B = mix(A, P(i+1.), k); A.x *= a; B.x *= a; vec2 e = B-A; d = min(d, length(r-A-e*clamp(dot(r-A,e)/max(dot(e,e),1e-5), 0., 1.))); }
-      float R = .125, wet = smoothstep(R+.012, R-.030, d+(n-.5)*.07); wet = max(wet, smoothstep(.86,1.,g)); if(wet > .995) discard;
-      vec2 c = r*7.+vec2(fbm(r*3.+s), fbm(r*3.+s+9.))*2.6; float fern = pow(1.-abs(2.*vn(c)-1.), 6.)+.6*pow(1.-abs(2.*vn(c*2.6+4.)-1.), 7.), rim = smoothstep(.55,.0,min(min(q.x,1.-q.x)*a, min(q.y,1.-q.y))*1.8);
-      vec3 soft = texture2D(map, v, 6.).rgb; vec3 ice = soft*.42+vec3(.10,.19,.27)*(.55+.6*n)+vec3(.42,.58,.70)*fern*(.20+.65*rim); float lip = smoothstep(0.,.5,wet)*(1.-smoothstep(.5,1.,wet)); gl_FragColor = vec4(ice+vec3(.55,.68,.78)*lip*.7, (1.-wet)*.985); }` })); m.renderOrder = 3; m.userData = { set: g => { U.g.value = g; } }; return m;
+      float R = .125, wet = 1.-smoothstep(R-.030, R+.012, d+(n-.5)*.07); wet = max(wet, smoothstep(.86,1.,g)); if(wet > .995) discard;
+      vec2 c = r*7.+vec2(fbm(r*3.+s), fbm(r*3.+s+9.))*2.6; float fern = pow(1.-abs(2.*vn(c)-1.), 6.)+.6*pow(1.-abs(2.*vn(c*2.6+4.)-1.), 7.), rim = 1.-smoothstep(.0,.55,min(min(q.x,1.-q.x)*a, min(q.y,1.-q.y))*1.8);
+      // 성에 아래로 맺힌 물방울은 작은 볼록렌즈처럼 창밖을 굴절시킨다.
+      vec2 cell = r*28., id = floor(cell), local = fract(cell)-.5;
+      float size = .04+.26*pow(hash(id+s),3.);
+      local += .28*(vec2(hash(id+5.),hash(id+9.))-.5); local.y *= .83;
+      float dist = length(local)/size, drop = (1.-smoothstep(.82,1.,dist))*smoothstep(.32,.74,n);
+      vec3 soft = texture2D(map, v-local*.035*drop, 6.-3.*drop).rgb; vec3 ice = soft*.42+vec3(.10,.19,.27)*(.55+.6*n)+vec3(.42,.58,.70)*fern*(.20+.65*rim); ice = mix(ice,soft*.7+.028,drop*.74);
+      ice += drop*vec3(.65,.79,1.)*exp(-22.*dot(local/size-vec2(-.32,.43),local/size-vec2(-.32,.43)));
+      float lip = smoothstep(0.,.5,wet)*(1.-smoothstep(.5,1.,wet)); gl_FragColor = vec4(ice+vec3(.55,.68,.78)*lip*.7, (1.-wet)*.985); }` })); m.renderOrder = 3; m.userData = { set: g => { U.g.value = g; } }; return m;
 }
 
 // 4. 성에 낀 창을 닦으면 사진이 나타난다

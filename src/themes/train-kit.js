@@ -16,10 +16,23 @@ const grain = () => once('grain', () => { // 결이 가로로 흐르고 사방�
   for (let x = 0, w; x < N; x++) { const a = x / N * TAU; w = 9 * Math.sin(a + 1) + 5 * Math.sin(a * 2 + 4) + 2 * Math.sin(a * 5); for (let y = 0; y < N; y++) { const u = y + w * (1 + .5 * Math.sin(y / N * TAU)), i = Math.floor(u), f = u - i, at = (q, i) => q[((i % N) + N) % N], v = .34 + .55 * lerp(at(wide, i), at(wide, i + 1), f) + .3 * lerp(at(fine, i), at(fine, i + 1), f) * (.7 + .3 * Math.sin(a * 9 + y)); d.data.set([v * 178, v * 88, v * 50, 255], (y * N + x) * 4); } }
   g.putImageData(d, 0, 0); return tex(c, { repeat: [1, 1] });
 });
-export const wood = (color = '#ffffff') => once('wood' + color, () => new PH({ map: grain(), color, roughness: .42, clearcoat: .55, clearcoatRoughness: .22 }));
-export const brass = () => once('brass', () => new S({ color: '#cf9b4c', metalness: 1, roughness: .27 }));
-export const iron = () => once('iron', () => new S({ color: '#161c24', metalness: .7, roughness: .45 }));
-export const enamel = (color = '#0d2a3e') => once('enamel' + color, () => new PH({ color, roughness: .34, metalness: .15, clearcoat: .9, clearcoatRoughness: .14 }));
+// R: 표면 높이, G: 거칠기. 선반 자국 위에 손때와 불규칙한 홈을 겹친다.
+const wear = () => once('wear', () => {
+  const N = 256, [c,g] = mk(N,N), r = rng(737), d = g.createImageData(N,N);
+  for (let y=0;y<N;y++) {
+    const groove = r()**6;
+    for (let x=0;x<N;x++) {
+      const a = x/N*TAU, b = y/N*TAU;
+      const patch = Math.sin(a*3+Math.sin(4*b))*Math.sin(2*b+Math.sin(5*a));
+      d.data.set([124+18*r()-27*groove+5*patch,194+30*patch+24*r()+16*groove,0,255],4*(x+y*N));
+    }
+  }
+  g.putImageData(d,0,0); return tex(c,{srgb:false,repeat:[2,2]});
+});
+export const wood = (color = '#ffffff') => once('wood' + color, () => new PH({ map: grain(), bumpMap:grain(), bumpScale:.36, color, roughness: .42, clearcoat: .55, clearcoatRoughness: .22 }));
+export const brass = () => once('brass', () => new S({ color: '#e2ab62', metalness: 1, roughness: .36, roughnessMap:wear(), bumpMap:wear(), bumpScale:.08 }));
+export const iron = () => once('iron', () => new S({ color: '#191f28', metalness: .78, roughness: .53, roughnessMap:wear(), bumpMap:wear(), bumpScale:.16 }));
+export const enamel = (color = '#0d2a3e') => once('enamel' + color, () => new PH({ color, roughness: .34, metalness: .2, clearcoat: .9, clearcoatRoughness: .22, clearcoatRoughnessMap:wear() }));
 export const velvet = (color = '#0f4a4e') => once('velvet' + color, () => new PH({ color, roughness: .95, sheen: 1, sheenRoughness: .38, sheenColor: new THREE.Color(color).multiplyScalar(2.6), side: 2 }));
 export const snowMat = () => once('snow', () => new S({ color: '#b9cbdc', roughness: .92 }));
 export const glow = (color, k) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), fog: false });

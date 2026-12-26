@@ -16,7 +16,7 @@ float contact(float d){
   vec3 P = at(vUv), r = at(vUv+vec2(px.x,0.))-P, l = P-at(vUv-vec2(px.x,0.)), u = at(vUv+vec2(0.,px.y))-P, b = P-at(vUv-vec2(0.,px.y));
   vec3 N = normalize(cross(abs(r.z)<abs(l.z)?r:l, abs(u.z)<abs(b.z)?u:b)); float R = 1.7, s = min(R/(d*view.y)*.5, .11), a0 = hash(gl_FragCoord.xy+seed*37.)*6.2831, o = 0.;
   for(int i=0;i<10;i++){ float k = (float(i)+.5)/10., a = a0+float(i)*2.39996; vec3 v = at(vUv+vec2(cos(a)*view.y/view.x, sin(a))*k*s)-P; float q = dot(v,v); o += q > R*R*2.5 ? 0. : max(0., dot(v,N)-.0016*d)/(q+.06); }
-  return max(.3, 1.-o*.15); }
+  return max(.32, 1.-o*.16); }
 void main(){ float d = dist(vUv); vec3 c = min(texture2D(tCol, vUv).rgb, vec3(64.)); if(ao > 0. && d < 90.) c *= mix(1., contact(d), ao); gl_FragColor = vec4(c, clamp(ap*(d-focus)/d, -1., 1.)*maxR); }`;
 // 16픽셀 타일마다 가장 큰 흐림 반경. 흐릴 것이 없는 자리는 건너뛰고, 있는 자리는 그 반경 안에만 샘플을 모은다
 const TILE = `varying vec2 vUv; uniform sampler2D t; uniform vec2 px; void main(){ float m = 0.; for(int y=0;y<8;y++) for(int x=0;x<8;x++) m = max(m, abs(texture2D(t, vUv+(vec2(x,y)-3.5)*2.*px).a)); gl_FragColor = vec4(m); }`;
@@ -81,7 +81,7 @@ float speck(vec2 p, float s){ float r = 0.; for(int i=0;i<4;i++){ float k = floa
   r += on*(1.-smoothstep(sz*.5, sz, length(d*vec2(L>.75?.09:.8,1.)))); } return r; }
 void main(){
   vec2 uv = (vUv-.5)*.985+.5 + weave; vec2 c = uv-.5; float r2 = dot(c,c);
-  vec2 o = c*ca*(.0012+r2*.006);
+  vec2 o = c*ca*(.00048+r2*.003);
   vec3 col = vec3(texture2D(tCol, uv+o).r, texture2D(tCol, uv).g, texture2D(tCol, uv-o).b);
   float veil = 1., clean = 1.; if(textOn > .5){ vec4 tx = texture2D(tText, uv); col = mix(col, tx.rgb*1.15, tx.a); veil = 1.-.88*tx.a; clean = 1.-.85*smoothstep(.9, .94, tx.a); /* 글자와 그 뒤의 띠에는 빛샘을 덮지 않는다 */ }
   vec3 b = texture2D(tBloom, uv).rgb, h = texture2D(tHal, uv).rgb;
@@ -100,24 +100,26 @@ void main(){
   col *= 1. - vig*smoothstep(.08,.62,r2*1.25);
   float l = dot(col, vec3(.2126,.7152,.0722)); col = max(mix(vec3(l), col, sat), 0.);
   col = mix(col, vec3(l), .3*smoothstep(1.1, 4.5, max(col.r, max(col.g, col.b)))); // 아주 밝은 빛은 필름처럼 색이 빠진다
-  col = 1.-exp(-col*1.55);
+  // 중간톤의 기울기를 유지하면서 밝은 종이와 금속 반사에 여유를 남긴다.
+  vec3 optical = col*(1.48+.44*col);
+  col = mix(1.-exp(-1.55*col), optical/(1.+optical), .53);
   col = pow(col, vec3(1./2.2));
-  col = mix(col, col*col*(3.-2.*col), .38);
+  col = mix(col, col*col*(3.-2.*col), .44);
   l = dot(col, vec3(.2126,.7152,.0722));
-  col += warm*mix(vec3(-.018,.004,.026), vec3(.035,.012,-.045), smoothstep(.1,.85,l));
-  col = col*.955 + vec3(.026,.021,.027);
+  col += .64*warm*mix(vec3(-.018,.004,.026), vec3(.035,.012,-.045), smoothstep(.1,.85,l));
+  col = col*.985 + vec3(.010,.010,.014);
   if(wipe > 0.) col = cover(col, q);
   vec2 g = gl_FragCoord.xy/scale; float fr = mod(frame, 997.);
   vec3 n = vec3(vn(g*.62+fr*vec2(13.7,7.1)), vn(g*.62+fr*vec2(5.3,17.9)+40.), vn(g*.62+fr*vec2(11.1,3.7)+90.)) + .6*vec3(hash(g+fr*3.1)) - .8;
-  col += mix(vec3(dot(n,vec3(.333))), n, .35)*grain*.105*(1.15-abs(l-.42)*1.25);
+  col += mix(vec3(dot(n,vec3(.333))), n, .35)*grain*.054*(1.15-abs(l-.42)*1.25);
   float d = speck(q, floor(fr/2.)); float dk = step(.5, hash(vec2(floor(fr/2.),8.)));
-  col = mix(col, vec3(dk*.95), clamp(d,0.,1.)*dust*.75);
-  float sx = hash(vec2(floor(fr/9.),2.)); col += dust*.13*step(.6,hash(vec2(floor(fr/9.),6.)))*(1.-smoothstep(.0004,.0014,abs(vUv.x-sx-.002*sin(vUv.y*9.+fr))))*vn(vec2(vUv.y*30.,fr));
-  col *= 1.+ .018*(hash(vec2(fr,4.))-.5)*2.;
+  col = mix(col, vec3(dk*.95), clamp(d,0.,1.)*dust*.48);
+  float sx = hash(vec2(floor(fr/9.),2.)); col += dust*.075*step(.6,hash(vec2(floor(fr/9.),6.)))*(1.-smoothstep(.0004,.0014,abs(vUv.x-sx-.002*sin(vUv.y*9.+fr))))*vn(vec2(vUv.y*30.,fr));
+  col *= 1.+ .006*(hash(vec2(fr,4.))-.5)*2.;
   gl_FragColor = vec4(clamp(col*fade,0.,1.), 1.);
 }`;
 
-export const DEFAULT_FX = { focus: 50, ap: 0, exposure: 1, bloom: .16, hal: .22, leak: 0, leakSeed: .2, burn: 0, flash: 0, fade: 1, grain: 1, dust: 1, sat: 1.06, warm: 1, vig: .5, ca: 1, weave: 1, ao: 0, rays: 0, flare: 0, sun: null, wipe: 0, wipeKind: 0, tint: [1, 1, 1] };
+export const DEFAULT_FX = { focus: 50, ap: 0, exposure: 1, bloom: .13, hal: .14, leak: 0, leakSeed: .2, burn: 0, flash: 0, fade: 1, grain: 1, dust: 1, sat: 1.06, warm: 1, vig: .5, ca: 1, weave: .55, ao: .55, rays: 0, flare: 0, sun: null, wipe: 0, wipeKind: 0, tint: [1, 1, 1] };
 
 export class Post {
   constructor(r) {
@@ -154,7 +156,7 @@ export class Post {
     r.setRenderTarget(this.rt); r.setClearColor(scene.userData.clear ?? 0, 1); r.clear(); r.render(scene, cam); e[8] = x0; e[9] = y0;
     const ap = persp ? fx.ap : 0, maxR = (TALL ? this.w : this.h) * .021, P = this.prep.uniforms, u = this.dof.uniforms, ac = r.autoClear;
     if (!(ap > 0)) { const c = this.copy.uniforms; c.t.value = this.rt.texture; c.weight.value = 1 / n; r.autoClear = false; this.pass(this.copy, this.acc); r.autoClear = ac; return; }
-    P.tCol.value = this.rt.texture; P.tDepth.value = this.rt.depthTexture; P.near.value = cam.near; P.far.value = cam.far; P.focus.value = fx.focus; P.ap.value = ap; P.maxR.value = maxR; P.ao.value = fx.ao; P.seed.value = k + fx.frame % 61; P.px.value.set(1 / this.w, 1 / this.h); { const y = Math.tan(cam.fov * Math.PI / 360); P.view.value.set(y * cam.aspect, y); } this.pass(this.prep, this.pk);
+    P.tCol.value = this.rt.texture; P.tDepth.value = this.rt.depthTexture; P.near.value = cam.near; P.far.value = cam.far; P.focus.value = fx.focus; P.ap.value = ap; P.maxR.value = maxR; P.ao.value = fx.ao; P.seed.value = k; P.px.value.set(1 / this.w, 1 / this.h); { const y = Math.tan(cam.fov * Math.PI / 360); P.view.value.set(y * cam.aspect, y); } this.pass(this.prep, this.pk);
     const a = this.tile.uniforms, b = this.spread.uniforms; a.t.value = this.pk.texture; a.px.value.set(1 / this.w, 1 / this.h); this.pass(this.tile, this.t1); b.t.value = this.t1.texture; b.px.value.set(1 / this.t1.width, 1 / this.t1.height); this.pass(this.spread, this.t2);
     u.t.value = this.pk.texture; u.tMax.value = this.t2.texture; u.px.value.set(1 / this.w, 1 / this.h); u.ap.value = ap; u.maxR.value = maxR; u.rot.value = k + fx.frame % 61; u.seq.value = k; u.weight.value = 1 / n;
     r.autoClear = false; this.pass(this.dof, this.acc); r.autoClear = ac;

@@ -28,7 +28,13 @@ export function camera(ctx) {
   return {
     scene, cam, prints: [m], spots: [spot(m, 0), { m: paper, key: 'date', ...Q.date }], update(t, T) {
       const k = inOut(lin(.1, pick2(3.3, 1.9), t)), come = outCubic(lin(0, HOLD, t)), after = Math.max(0, t - HOLD), gust = sm(HOLD, HOLD + 2, t); E.position.z = lerp(-150, 0, come) + after * after * pick2(3.4, 4);
-      beam.userData.set(() => .55 + .45 * come + gust * .9); view.userData.U.s.value = 0; snow.userData.tick(T); puff.userData.tick(T); hiss.userData.tick(T, .1 + .2 * come); G.rotation.set(Math.sin(T * 1.1) * .012 - gust * .1, Math.sin(T * .8) * .035 + gust * .22, Math.sin(T * .7) * .008 + pick2(-.012, 0) + gust * .07); G.position.set(home[0], home[1] + Math.sin(T * .9) * .08, home[2]);
+      beam.userData.set(() => this.showcase ? .17 + .05 * come : .55 + .45 * come + gust * .9); view.userData.U.s.value = 0; snow.userData.tick(T); puff.userData.tick(T); hiss.userData.tick(T, .1 + .2 * come); G.rotation.set(Math.sin(T * 1.1) * .012 - gust * .1, Math.sin(T * .8) * .035 + gust * .22, Math.sin(T * .7) * .008 + pick2(-.012, 0) + gust * .07); G.position.set(home[0], home[1] + Math.sin(T * .9) * .08, home[2]);
+      // 선택 화면은 승차권 앞이 아니라 눈 오는 승강장에 카메라를 둔다.
+      if (this.showcase) {
+        G.visible = false;
+        look(cam,[6, -2, -14],[19, -3, -72],T,.45,-.012);
+        return fx({ bloom: .1, exposure: .72, hal: .05 });
+      }
       look(cam, mixV(S.userData.to(...near), pos, k), mixV(S.userData.to(near[0], near[1], -D), aim, k), T, .7, lerp(-.05, 0, k)); return fx({ bloom: .24, exposure: 1 + gust * .25 });
     },
   };

@@ -80,7 +80,19 @@ void main(){
     float cl = smoothstep(.50,.80,c1n*.78+c2n*.30+(c3n-.5)*.16+.03*cloud)*cloud, sh = smoothstep(.50,.80,textureGrad(noise, cu+.012*(rot*sun).xz, dx*6., dy*4.).x*.78+c2n*.30)*cloud;
     float l = dot(n, sun), day = smoothstep(-.10,.24,l), lit = max(0., l)*.42, vz = max(0., dot(n, -rd));
     vec3 sunC = mix(vec3(1.5,.62,.24), vec3(1.72,1.62,1.48), smoothstep(.02,.34,l)), s = mix(sea, ground, land)*(1.-.45*sh); s = mix(s, vec3(.80,.83,.87)*(.62+.5*c2n), cl); vec3 c = s*sunC*(lit*1.25+.05*day);
-    c += sunC*pow(max(0., dot(reflect(rd, n), sun)), 46.)*(1.-land)*(1.-cl)*.62*day;
+    // 햇빛 방향의 구름 높이차와 높은 권운. 지평선에서는 시선이 긴 대기층을 통과한다.
+    vec2 drift = (rot*sun).xz;
+    float neighbor = textureGrad(noise,cu*vec2(5.,4.)+cw+.041*drift,dx*30.,dy*16.).y;
+    float high = textureGrad(noise,cu*vec2(8.,24.)+cw+.025*time,dx*48.,dy*96.).w;
+    float veil = smoothstep(.58,.85,high*.48+c1n*.52)*cloud;
+    c *= 1.+cl*clamp(1.2*(c2n-neighbor),-.32,.32);
+    c += sunC*(veil*.14+cl*(1.-cl)*.17)*day*(.15+lit);
+    float sparkle = max(0.,dot(reflect(rd,n),sun)), water = (1.-land)*(1.-cl)*(1.-ice)*day;
+    c += sunC*water*(.24*pow(sparkle,24.)+.8*pow(sparkle,186.)*(.46+n3.w));
+    vec3 depth = vec3(.013,.036,.085)*air/max(.065,vz+.025);
+    vec3 transmission = exp(-depth);
+    c = c*transmission + (1.-transmission)*vec3(.13,.28,.57)*day*(.42+lit);
+    c += vec3(1.,.35,.085)*cloud*cl*exp(-abs(l)*22.)*.085*sunK;
     // 밤의 도시: 밀도 지도에 고운 알갱이를 뿌려 길과 마을처럼 보이게 한다
     float ngt = 1.-smoothstep(-.16,.08,l); vec2 L = uv*vec2(2048.,1024.), li = floor(L), lf = fract(L)-.5; vec4 lh = texture2D(noise, (li+.5)/512.*vec2(7.,5.)); float fw = clamp(length(dx)*2048.*.5,0.,1.); float grain = mix(smoothstep(.62,.16,length(lf+(lh.xy-.5)*.7))*smoothstep(.36,.8,lh.z)*2.3, .55, fw);
     float dn = m.b*(.35+1.4*n3.z)*smoothstep(.3,.62,field+.12), few = smoothstep(.60,.80,n2.w)*smoothstep(.55,.85,n1.w)*.12*land*(1.-ice)*(1.-m.g);

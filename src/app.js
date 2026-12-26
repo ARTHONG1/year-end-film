@@ -5,7 +5,6 @@ import { exportPptx } from './pptx.js';
 import { FPS, SCENES } from './util.js';
 import { DEMO, paint, forgetDemo } from './demo.js';
 import * as store from './store.js';
-import { script, inked, F } from './glyph.js';
 import { LIST, known, cards } from './themes/list.js';
 import { themeOf } from './themes/all.js';
 
@@ -19,7 +18,7 @@ const label = k => LABEL[k] ?? [`${theme.capWord ?? '폴라로이드'} ${+k.at(-
 const FIELDS = { camera: ['date'], title: ['big', 'name', 'school', 'date'], strip: [], darkroom: [], cuts: ['date'], table: ['cap0', 'cap1', 'cap2', 'cap3', 'date'], line: ['line0', 'line1', 'line2', 'line3'], letter: ['name', 'message', 'from', 'date'], finale: ['end', 'name', 'school', 'date'] };
 const usedBy = k => Object.keys(FIELDS).filter(id => FIELDS[id].includes(k));
 
-let theme = themeOf(deck.theme ?? location.hash.slice(1)); // 지금 컨셉
+let theme = themeOf(deck.theme ?? location.hash.slice(1)); // 지금 테마
 let photos = [], pins = {}, music = null, film = null, busy = false, job = null, url = null;
 let rev = 0, saved = 0; const changed = () => { rev++; soon(); }; // 고칠 때마다 rev가 오르고, HTML로 저장된 것이 확인되면 saved가 따라간다
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10), rest = (ms = 0) => new Promise(f => setTimeout(f, ms));
@@ -28,21 +27,15 @@ const px = (w, h) => TALL ? { w: h, h: w } : { w, h }, BASE = px(1280, 720), SMA
 let q = { ...BASE, sub: 2, taps: 28 }; const FINE = { ...px(1920, 1080), sub: 6, taps: 32 }; // 재생할 때와 멈췄을 때의 화질
 
 const note = (s, bad = false) => { $('note').textContent = s; $('note').classList.toggle('bad', bad); };
-const wait = (s, k = 0, clear = false) => { $('wait').hidden = s === null; $('wait').classList.toggle('clear', clear); if (s !== null) { $('waitText').textContent = s; $('wait').querySelector('i').style.transform = `scaleX(${k})`; if (intro) signTo = k * .9; } };
+const wait = (s, k = 0, clear = false) => { $('wait').hidden = s === null; $('wait').classList.toggle('clear', clear); if (s !== null) { $('waitText').textContent = s; $('wait').querySelector('i').style.transform = `scaleX(${k})`; } };
 const scene = id => SCENES.find(s => s.id === id), el = (t, o = {}, ...c) => { const e = Object.assign(document.createElement(t), o); e.append(...c); return e; };
 
 // ---------- 첫 화면 ----------
-// 준비하는 동안 제목이 손글씨로 써지고, 다 되면 그 뒤에서 필름이 돌아간다
-let intro = true, heroAt = 0, signTo = 0, signed = 0; const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, peek = [0, 0], aimAt = [0, 0], BEHIND = [document.querySelector('header'), document.querySelector('.bar'), $('reel'), $('note'), $('sound'), $('panel')];
-{
-  const brand = () => { const lg = inked($('logo').getContext('2d')), lw = script(lg, '연말 필름', 92).width; $('logo').width = Math.ceil(lw + 16); $('logo').height = 104; lg.fillStyle = '#f6ead6'; lg.font = F.pen(92); lg.fillText('연말 필름', 8, 82); }; brand(); $('logo').addEventListener('contextrestored', brand);
-  const g = inked($('sign').getContext('2d')), z = 1480 / script(g, '연말 필름', 100).width * 100, word = script(g, '연말 필름', z); $('sign').height = Math.ceil(z * 1.16); g.fillStyle = '#fff3dc';
-  const ink = () => { const to = calm ? signTo : signed + Math.min(.02, (signTo - signed) * .14 + .0004); if (to > signed) { word.draw(g, 20, z * .9, signed * word.total, Math.min(1.001, to) * word.total); signed = to; } if (signed < 1 && intro) requestAnimationFrame(ink); }; ink();
-  $('sign').addEventListener('contextrestored', () => { g.fillStyle = '#fff3dc'; word.draw(g, 20, z * .9, 0, signed * word.total); });
-  BEHIND.forEach(e => { e.inert = true; });
-}
+// 준비되면 선택한 영상이 재생된다
+let intro = true, heroAt = 0; const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, peek = [0, 0], aimAt = [0, 0], BEHIND = [document.querySelector('header'), document.querySelector('.bar'), $('reel'), $('note'), $('sound'), $('panel')];
+BEHIND.forEach(e => { e.inert = true; });
 function overture() { // 소리 없이 도는 필름. 마우스를 따라 카메라가 살짝 움직인다
-  signTo = 1.001; $('stage').classList.add('lit'); $(deck.text ? 'watch' : 'make').focus({ preventScroll: true }); heroAt = performance.now();
+  $('stage').classList.add('lit'); $(deck.text ? 'watch' : 'make').focus({ preventScroll: true }); heroAt = performance.now();
   if (calm) return film.hero(2.2, FINE); const loop = () => { if (!intro) return; requestAnimationFrame(loop); if (!film.ready) return; for (const i of [0, 1]) peek[i] += (aimAt[i] - peek[i]) * .05; film.hero((performance.now() - heroAt) / 1000, { ...q, peek }); pace(); }; loop();
 }
 function enter(then, glide = true) {
@@ -55,23 +48,24 @@ $('other').hidden = !!deck.id || !location.protocol.startsWith('http'); // 저�
 $('intro').onclick = e => e.stopPropagation(); $('make').onclick = () => enter(); $('watch').onclick = () => enter(() => { at = null; pos = 0; $('full').onclick(); }, false);
 if (deck.text) { $('lead').textContent = [T.school, T.name].map(s => s.trim()).filter(Boolean).join(' ') || '올 한 해의 필름'; $('watch').textContent = '영상 보기'; $('make').textContent = '고치기'; $('watch').classList.add('main'); $('make').classList.remove('main'); $('watch').after($('make')); }
 
-// ---------- 컨셉 ----------
+// ---------- 테마 ----------
 // 사진과 글, 빼 둔 장면, 고른 음악은 그대로 두고 장면만 새로 만든다
 let want = theme.id, turning = false; const marked = [cards($('themes'), id => turn(id)), cards($('themes2'), id => { $('looks').close(); turn(id); }, true)];
-function wear(id) { // 이름과 표시를 지금 컨셉에 맞춘다
-  if (theme.id !== id) { theme = themeOf(id); tracks = {}; stale(); } $('look').textContent = `컨셉: ${LIST.find(x => x.id === id).name}`; $('fields').dataset.for = ''; marked.forEach(f => f(id));
+function wear(id) { // 이름과 표시를 지금 테마에 맞춘다
+  const item = LIST.find(x => x.id === id); $('heading').textContent = item.name; document.documentElement.style.setProperty('--amber', item.tone);
+  if (theme.id !== id) { theme = themeOf(id); tracks = {}; stale(); } $('look').textContent = `테마: ${item.name}`; $('fields').dataset.for = ''; marked.forEach(f => f(id));
   if (!deck.id && location.protocol.startsWith('http')) { history.replaceState(null, '', '#' + id); $('other').href = '../#' + id; }
 }
 async function turn(id) {
   want = id; if (turning || busy || live || !film?.ready) return; let bad = false; turning = true;
   while (want !== theme.id) { // 바꾸는 동안 다른 것을 고르면 마지막에 고른 것으로 간다
     const was = theme.id, to = want; halt(); clearTimeout(timer); clearTimeout(fine); todo.clear(); slot = -1; key = ''; tipOn = false; loading = true; lock(true); $('stage').classList.add('turn'); wear(to);
-    const go = async () => { const seen = lists; await film.use(theme, { data: data(), list: id => lists[id] }, k => { if (intro) marked[0](theme.id, k); else wait('컨셉을 바꾸고 있어요', k); }); if (lists !== seen) await film.rebuild(SCENES.map(s => s.id)); };
+    const go = async () => { const seen = lists; await film.use(theme, { data: data(), list: id => lists[id] }, k => { if (intro) marked[0](theme.id, k); else wait('테마를 바꾸고 있어요', k); }); if (lists !== seen) await film.rebuild(SCENES.map(s => s.id)); };
     try { await go(); } catch (e) { console.error(e); if (!film.r.getContext().isContextLost()) { bad = true; want = was; wear(was); await go(); } }
     if (film.ready) thumbs(SCENES.map(s => s.id)); loading = false; wait(null); lock(false); $('stage').classList.remove('turn'); marked[0](theme.id);
   }
   turning = false; changed(); if (intro) { heroAt = performance.now(); if (calm && film.ready) film.hero(2.2, FINE); } else if (film.ready && !mending) pick(cur);
-  if (!intro) note(bad ? '이 컨셉은 열지 못해서 이전 컨셉으로 돌아왔어요.' : '컨셉을 바꿨어요. 사진과 글은 그대로예요.', bad); sound().catch(e => console.error(e));
+  if (!intro) note(bad ? '선택한 테마를 열 수 없어 이전 테마로 돌아왔어요.' : '테마를 바꿨어요. 사진과 글은 그대로예요.', bad); sound().catch(e => console.error(e));
 }
 $('look').onclick = () => { if (!busy) { pause(); $('looks').showModal(); } }; $('looksNo').onclick = () => $('looks').close(); $('themes').hidden = !!deck.text;
 
@@ -132,7 +126,7 @@ async function walkHandle(h, path = '') { const at = path + h.name; if (h.kind =
 function land(d, i = -1) {
   const es = [...d.items].map(t => t.webkitGetAsEntry?.()).filter(Boolean); if (!es.some(e => e.isDirectory)) return take(d.files, i); if (busy) return;
   const m = songs(d.files)[0], hs = location.protocol === 'file:' && DataTransferItem.prototype.getAsFileSystemHandle ? [...d.items].filter(t => t.kind === 'file').map(t => t.getAsFileSystemHandle()) : null; note('폴더를 살펴보고 있어요.'); // 핸들은 놓은 그 순간에만 받을 수 있다
-  Promise.all(hs ? hs.map(async h => walkHandle(await h)) : es.map(e => walk(e))).then(l => { if (m) useSong(m); addFolder(l.flat()); }).catch(e => { console.warn(e); note('끌어다 놓은 폴더를 열지 못했어요. 위의 ‘사진 폴더 넣기’로 골라 주세요.', true); });
+  Promise.all(hs ? hs.map(async h => walkHandle(await h)) : es.map(e => walk(e))).then(l => { if (m) useSong(m); addFolder(l.flat()); }).catch(e => { console.warn(e); note('끌어다 놓은 폴더를 열지 못했어요. 위의 ‘폴더 추가’로 골라 주세요.', true); });
 }
 function take(l, i = -1) { if (busy) return; if (intro) return enter(() => take(l, i)); const m = songs(l)[0]; if (m) useSong(m); if (images(l).length) i < 0 ? addMany(l) : addOne(l, i); else if (!m) note('사진이나 음악 파일을 넣어 주세요.', true); }
 $('add').onclick = () => $('files').click(); $('files').onchange = e => { const l = [...e.target.files]; e.target.value = ''; addMany(l); };
@@ -239,7 +233,7 @@ function tip() {
 $('tipClose').onclick = close; new ResizeObserver(() => marks()).observe($('stage'));
 
 // ---------- 음악 ----------
-let tracks = {}, mixed = null, ver = 0, later = 0; const track = synth => { const all = tracks, a = all[synth] ??= { made: renderAudio({ synth, score: theme.score }).then(b => { a.done = true; return b; }) }; return a.made; }, stale = () => { mixed = null; ver++; }; // 컨셉을 바꾸면 앞 컨셉의 곡은 버린다
+let tracks = {}, mixed = null, ver = 0, later = 0; const track = synth => { const all = tracks, a = all[synth] ??= { made: renderAudio({ synth, score: theme.score }).then(b => { a.done = true; return b; }) }; return a.made; }, stale = () => { mixed = null; ver++; }; // 테마를 바꾸면 앞 테마의 곡은 버린다
 async function sound() { while (!mixed) { const v = ver, src = await track(!music); if (v === ver) mixed = mixdown(src, film.active, music); } return mixed; }
 async function setMusic(src, name, o = {}) { const buffer = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await (await fetch(src)).arrayBuffer()); music = { name, src, buffer, key: o.key ?? uid(), start: o.start ?? 0, vol: o.vol ?? .8, sfx: o.sfx ?? .7, wave: peaks(buffer, 400) }; stale(); jam(); }
 async function useSong(f) {
@@ -247,9 +241,9 @@ async function useSong(f) {
   try { await setMusic(await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); }), f.name); changed(); note('음악을 바꿨어요. 재생해서 들어 보세요.'); $('sound').scrollIntoView({ block: 'nearest' }); sound().catch(e => console.error(e)); } catch { note('이 음악 파일은 열 수 없어요. MP3나 M4A 파일로 넣어 주세요.', true); }
 }
 function jam() { // 음악 칸
-  $('song').textContent = music ? '다른 음악 넣기' : '내 음악 넣기'; $('sound').hidden = !music; if (!music) return; $('songName').textContent = music.name; const D = music.buffer.duration, end = music.start + film.duration, c = $('wave'), g = c.getContext('2d'), n = music.wave.length;
+  $('song').textContent = music ? '다른 음악 넣기' : '음악 추가'; $('sound').hidden = !music; if (!music) return; $('songName').textContent = music.name; const D = music.buffer.duration, end = music.start + film.duration, c = $('wave'), g = c.getContext('2d'), n = music.wave.length;
   $('from').max = D; $('from').value = music.start; $('vol').value = music.vol * 100; $('sfx').value = music.sfx * 100; $('fromText').textContent = `${mmss(music.start)}부터` + (end > D + .5 ? ', 곡이 짧아서 이어서 반복돼요' : ` ${mmss(end)}까지`);
-  g.clearRect(0, 0, c.width, c.height); music.wave.forEach((v, i) => { const t = (i + .5) / n * D, h = Math.max(4, v * c.height * .94); g.fillStyle = t >= music.start && t <= end ? '#f3a63b' : '#5a4735'; g.fillRect(i * c.width / n, (c.height - h) / 2, c.width / n - 1, h); });
+  const accent = LIST.find(x => x.id === theme.id).tone; g.clearRect(0, 0, c.width, c.height); music.wave.forEach((v, i) => { const t = (i + .5) / n * D, h = Math.max(4, v * c.height * .94); g.fillStyle = t >= music.start && t <= end ? accent : '#4b4e57'; g.fillRect(i * c.width / n, (c.height - h) / 2, c.width / n - 1, h); });
 }
 $('wave').addEventListener('contextrestored', () => jam());
 function remix() { stale(); changed(); jam(); clearTimeout(later); later = setTimeout(() => { if (playing) { halt(); play(); } }, 180); }

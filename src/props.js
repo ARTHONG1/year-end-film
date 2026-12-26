@@ -38,7 +38,11 @@ export function envMap(renderer) {
   const panel = (w, h, x, y, z, c, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({ side: 2, uniforms: { c: { value: new THREE.Color(c).multiplyScalar(k * 1.3) } }, vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 v; uniform vec3 c; void main(){ vec2 e=smoothstep(vec2(0.),vec2(.2),v)*smoothstep(vec2(0.),vec2(.2),1.-v); gl_FragColor=vec4(c*(.2+.8*e.x*e.y)*(.7+.6*v.y),1.); }' })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
   for (let i = 0; i < 2; i++) for (let j = 0; j < 3; j++) panel(3.1, 2.3, -9, 1 + j * 2.6, -2.5 + i * 3.5, '#ffd6a0', 11);
   panel(9, 3, 2, 10, 2, '#fff0dc', 2.2); panel(3, 8, 10, 2, 3, '#8fb4e8', 1.7); panel(.4, 9, 6.5, 2.5, 7, '#fff2de', 5); panel(7, .35, -3, 6.5, 8, '#ffe6c4', 4); panel(12, 5, 0, 1, 12, '#ffcfa0', .35); panel(20, 20, 0, -7, 0, '#3a2014', .6);
-  const p = new THREE.PMREMGenerator(renderer), t = p.fromScene(s, .015).texture; return t;
+  // 좁은 스트립과 차가운 천창을 둬서 원통, 곡면, 모따기에 서로 다른 반사가 걸린다.
+  panel(.28, 7, -5.2, 1, 8, '#fff7dd', 6); panel(.22, 6, -4.6, 1, 8, '#daeaff', 4);
+  panel(8, 1.6, 1, 7, -8, '#acccff', 3.2); panel(7, 2, 0, -5, 6, '#d59666', .58);
+  const p = new THREE.PMREMGenerator(renderer), t = p.fromScene(s, .009).texture;
+  p.dispose(); for (const m of s.children) { m.geometry.dispose(); m.material.dispose(); } return t;
 }
 export function sunLight(scene, { pos = [-34, 46, 16], at = [0, 0, 0], color = '#ffc98a', k = 7, angle = .52, gobo = true, size = 2048 } = {}) {
   const l = new THREE.SpotLight(color, k, 0, angle, .35, 0); l.position.set(...pos); l.target.position.set(...at); l.castShadow = true; l.shadow.mapSize.set(size, size); l.shadow.radius = 3.5; l.shadow.bias = -.0004; l.shadow.normalBias = .03; l.shadow.camera.near = 8; l.shadow.camera.far = 190; if (gobo) l.map = windowGobo(); scene.add(l, l.target); return l;
@@ -65,7 +69,7 @@ export const paperMat = map => new THREE.MeshStandardMaterial({ map, roughness: 
 // ---------- 필름카메라 ----------
 export function filmCamera(year) {
   const G = new THREE.Group(), M = (g, m, x = 0, y = 0, z = 0, par = G) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; par.add(o); return o; };
-  const chrome = new THREE.MeshPhysicalMaterial({ color: '#cfc8bd', metalness: 1, roughness: .3, roughnessMap: brushed(), bumpMap: brushed(), bumpScale: .05 }), shiny = new THREE.MeshStandardMaterial({ color: '#e8e2d8', metalness: 1, roughness: .14 }), black = new THREE.MeshPhysicalMaterial({ color: '#0b0b0d', metalness: .6, roughness: .36, clearcoat: .5, clearcoatRoughness: .25 }), skin = new THREE.MeshPhysicalMaterial({ color: '#17120f', roughness: .62, bumpMap: leather(), bumpScale: 2.6, clearcoat: .18, clearcoatRoughness: .5 });
+  const chrome = new THREE.MeshPhysicalMaterial({ color: '#d0cfca', metalness: 1, anisotropy: .42, roughness: .36, roughnessMap: brushed(), bumpMap: brushed(), bumpScale: .13 }), shiny = new THREE.MeshStandardMaterial({ color: '#e8e2d8', metalness: 1, roughness: .14 }), black = new THREE.MeshPhysicalMaterial({ color: '#0b0b0d', metalness: .6, roughness: .36, clearcoat: .5, clearcoatRoughness: .25 }), skin = new THREE.MeshPhysicalMaterial({ color: '#17120f', roughness: .62, bumpMap: leather(), bumpScale: 2.6, clearcoat: .18, clearcoatRoughness: .5 });
   const glass = (c = '#0a0d16', ir = 1) => new THREE.MeshPhysicalMaterial({ color: c, metalness: .1, roughness: .03, clearcoat: 1, clearcoatRoughness: .02, iridescence: ir, iridescenceIOR: 1.7, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 420, envMapIntensity: 1.5 });
   M(new RoundedBoxGeometry(13.8, 5.4, 3.3, 8, 1.1), skin); M(new RoundedBoxGeometry(14, 2, 3.45, 8, .62), chrome, 0, 3.35); M(new RoundedBoxGeometry(14, .95, 3.45, 8, .4), chrome, 0, -2.95); M(new RoundedBoxGeometry(5, .8, 2.9, 8, .3), chrome, -.2, 4.45);
   for (const [x, w, h] of [[3.9, 2.1, 1.05], [-.2, 1.5, .62], [-3.6, .9, .7]]) { M(new RoundedBoxGeometry(w + .32, h + .32, .3, 4, .12), black, x, 3.4, 1.68); M(new RoundedBoxGeometry(w, h, .2, 4, .08), glass('#141a26', .6), x, 3.4, 1.8); }
@@ -82,6 +86,26 @@ export function filmCamera(year) {
   lathe([[3.25, 0], [3.25, .32], [3.12, .42], [2.9, .42]], shiny); lathe([[2.92, .4], [2.92, .95], [2.85, 1.0]], black); { const o = M(knurl(2.98, .75, 90), black, 0, 0, 1.0, L); } lathe([[2.8, 1.75], [2.8, 2.15], [2.72, 2.2]], chrome); { M(knurl(2.72, .55, 60), black, 0, 0, 2.2, L); }
   lathe([[2.62, 2.75], [2.62, 3.4], [2.55, 3.52], [2.42, 3.52], [2.36, 3.4], [2.3, 3.1], [1.86, 2.75]], black);
   { const [c, g] = mk(1024, 1024), s = `YEAR END  1:1.4  f=50mm   ·   365 DAYS OF ${year}   ·   `; g.fillStyle = '#0d0d0f'; g.fillRect(0, 0, 1024, 1024); g.fillStyle = '#efe6d4'; g.font = F.sans(52); g.textAlign = 'center';[...s].forEach((ch, i) => { g.save(); g.translate(512, 512); g.rotate(i / s.length * TAU); g.fillText(ch, 0, -424); g.restore(); }); const o = M(new THREE.RingGeometry(1.86, 2.36, 96), new THREE.MeshStandardMaterial({ map: tex(c), roughness: .42, metalness: .3 }), 0, 0, 3.0, L); }
+  // 50 mm 경통: 회전하는 거리계, 황동 경계선, 앞쪽 필터 나사산과 안쪽 차광 홈
+  {
+    const [c, g] = mk(2048, 64); g.fillStyle = '#101114'; g.fillRect(0, 0, 2048, 64);
+    g.textAlign = 'center'; g.font = '500 28px sans-serif';
+    const scale = ['∞','15','10','7','5','4','3.5','3','2.5','2','1.8','1.5','1.2','1','.9','.8','.7'];
+    scale.forEach((v,i) => {
+      const x = 32 + 85*i; g.fillStyle = i===4 ? '#ff6928' : '#e2ddca'; g.fillText(v,x,32);
+      g.fillRect(x-2,40,4,19); for (let j=1;j<5;j++) g.fillRect(x+17*j,49,2,10);
+    });
+    const ring = M(new THREE.CylinderGeometry(2.806,2.806,.35,128,1,true), new THREE.MeshStandardMaterial({map:tex(c),metalness:.45,roughness:.35}),0,0,1.95,L);
+    ring.rotation.x = Math.PI/2; ring.rotateY(1.35);
+    const gold = new THREE.MeshStandardMaterial({color:'#d4a15c',metalness:1,roughness:.24});
+    for (const [r,z,a] of [[2.83,1.76,.024],[2.63,2.82,.026],[2.57,3.5,.017]]) M(new THREE.TorusGeometry(r,a,6,112),gold,0,0,z,L);
+    const ribs = new THREE.InstancedMesh(new THREE.TorusGeometry(1,.007,5,112),black,12), obj = new THREE.Object3D();
+    for (let i=0;i<12;i++) {
+      const r = i<5 ? 2.32+.012*i : 1.53+.051*(i-5);
+      obj.position.z = i<5 ? 3.20+.052*i : 2.02+.14*(i-5); obj.scale.set(r,r,2); obj.updateMatrix(); ribs.setMatrixAt(i,obj.matrix);
+    }
+    L.add(ribs);
+  }
   const dome = (r, bulge, z, m) => { const R = (r * r + bulge * bulge) / (2 * bulge), g = new THREE.SphereGeometry(R, 64, 32, 0, TAU, 0, Math.asin(r / R)); g.rotateX(Math.PI / 2); g.translate(0, 0, bulge - R); return M(g, m, 0, 0, z, L); };
   lathe([[1.9, 2.95], [1.5, 1.9], [1.3, .9], [0, .85]], new THREE.MeshStandardMaterial({ color: '#060608', roughness: .6, side: 2 }));
   dome(1.25, .25, 1.0, glass('#120a1c', 1));
@@ -92,9 +116,14 @@ export function filmCamera(year) {
   const glint = M(new THREE.CircleGeometry(1.84, 64), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: `varying vec2 p; varying vec3 d; void main(){ p = position.xy/1.84; vec4 w = modelMatrix*vec4(position,1.); d = cameraPosition-w.xyz; p = mat2(modelMatrix)*p; gl_Position = projectionMatrix*viewMatrix*w; }`,
     fragmentShader: `varying vec2 p; varying vec3 d;
     vec3 pane(float curve, vec3 tint, float k){ vec3 r = reflect(-normalize(d), normalize(vec3(p*curve, 1.))), W = normalize(vec3(-.5,.52,.7)), A = normalize(cross(vec3(0.,1.,0.), W)), B = cross(W, A); float f = dot(r, W); if(f < .05) return vec3(0.);
-      vec2 q = vec2(dot(r,A), dot(r,B))/f, e = smoothstep(vec2(.34,.46), vec2(.3,.42), abs(q)); float bar = smoothstep(.018,.034,abs(q.x))*smoothstep(.018,.034,abs(abs(q.y)-.15)); return tint*k*e.x*e.y*(.12+.88*bar); }
+      vec2 q = vec2(dot(r,A), dot(r,B))/f, e = 1.-smoothstep(vec2(.30,.42),vec2(.34,.46),abs(q)); float bar = smoothstep(.018,.034,abs(q.x))*smoothstep(.018,.034,abs(abs(q.y)-.15)); return tint*k*e.x*e.y*(.12+.88*bar); }
     void main(){ float R = length(p); vec3 c = pane(.62, vec3(1.,.86,.68), .85)+pane(-.5, vec3(.62,.25,1.), .5)+pane(1.25, vec3(.2,.85,.6), .42)+pane(-1.05, vec3(1.,.42,.16), .4)+pane(2.3, vec3(.35,.5,1.), .5);
-      c += mix(vec3(.32,.1,.5), vec3(.05,.3,.34), smoothstep(.55,1.,R))*pow(R,5.)*.2; gl_FragColor = vec4(c*smoothstep(1.,.93,R), 1.); }` }), 0, 0, 2.98, L); glint.castShadow = glint.receiveShadow = false; glint.renderOrder = 3;
+      // 코팅의 광로차가 보는 각도에 따라 바뀐다. 파장별 반사와 가장자리 프레넬.
+      float cosI = clamp(dot(normalize(d),normalize(vec3(.47*p,1.))),0.,1.);
+      float path = 2.*1.38*(315.+45.*R*R)*sqrt(.475+.525*cosI*cosI);
+      vec3 coat = .5+.5*cos(path*6.283185/vec3(650.,530.,455.));
+      c = c*(.72+.52*coat)+coat*(.012+.26*pow(1.-cosI,3.)+.046*pow(R,6.));
+      c += mix(vec3(.32,.1,.5), vec3(.05,.3,.34), smoothstep(.55,1.,R))*pow(R,5.)*.2; gl_FragColor = vec4(c*(1.-smoothstep(.93,1.,R)), 1.); }` }), 0, 0, 2.98, L); glint.castShadow = glint.receiveShadow = false; glint.renderOrder = 3;
   // 좁아지는 조리개: open 0..1
   const iris = o => blades.children.forEach(b => { b.userData.m.position.x = -.5; b.userData.m.position.y = lerp(.06, 1.5, o); });
   return { G, L, lever, button, iris, pupilMat };
