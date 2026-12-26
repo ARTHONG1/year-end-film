@@ -1,7 +1,7 @@
 // 장면마다 슬라이드 한 장. 배경은 그림으로, 사진과 글자는 PPT에서 바로 바꿀 수 있는 개체로 넣는다
 import PptxGenJS from 'pptxgenjs';
 import JSZip from 'jszip';
-import { F, mk, drawCover, fitFont } from './util.js';
+import { checkAbort, F, mk, drawCover, fitFont } from './util.js';
 import { stripFrame } from './scenes.js';
 
 const W = 1920, H = 1080, IN = 144; // 1920px = 13.333인치
@@ -16,7 +16,7 @@ export async function exportPptx(film, { title = '연말 필름', onProgress = (
   const px = new PptxGenJS(); px.defineLayout({ name: 'FILM', width: W / IN, height: H / IN }); px.layout = 'FILM'; px.title = title;
   const [mc, mg] = mk(8, 8), list = film.active;
   for (const [n, s] of list.entries()) {
-    signal?.throwIfAborted();
+    checkAbort(signal);
     const pl = film.plate(s.id, { w: W, h: H, sub: 1, taps: 48 }), slide = px.addSlide(); let group = 0;
     const [bc, bg] = mk(W, H); bg.drawImage(film.canvas, 0, 0, W, H);
     const flat = pl.prints.some(p => p.flat); if (pl.shade && !flat) pl.shade(bg, 1);
@@ -69,7 +69,7 @@ export async function exportPptx(film, { title = '연말 필름', onProgress = (
   for (const f of Object.keys(zip.files).filter(f => /^ppt\/media\/.+\.png$/.test(f))) { const d = await zip.file(f).async('uint8array'); if (d[0] !== 0xff || d[1] !== 0xd8) continue; const to = f.replace(/\.png$/, '-bg.jpeg'), a = f.split('/').pop(), b = to.split('/').pop(); zip.remove(f); zip.file(to, d); for (const r of Object.keys(zip.files).filter(r => /^ppt\/slides\/_rels\/.+\.rels$/.test(r))) { const x = await zip.file(r).async('string'); if (x.includes(`/${a}"`)) zip.file(r, x.replaceAll(`/${a}"`, `/${b}"`)); } }
   for (const f of Object.keys(zip.files)) if (zip.files[f].dir) delete zip.files[f]; // 빈 폴더 항목
   const types = '[Content_Types].xml'; zip.file(types, (await zip.file(types).async('string')).replaceAll('"image/jpg"', '"image/jpeg"').replace(/<Override PartName="\/([^"]+)"[^>]*\/>/g, (m, f) => zip.file(f) ? m : '')); // 실제로 없는 파일은 목록에서 뺀다
-  signal?.throwIfAborted(); const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }); onProgress(1); return blob;
+  checkAbort(signal); const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }); onProgress(1); return blob;
 }
 
 function groupUp(xml) {

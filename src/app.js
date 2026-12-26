@@ -3,14 +3,16 @@ import { Film } from './film.js';
 import { renderAudio, mixdown, peaks } from './audio.js';
 import { exportMp4, SaveError } from './export.js';
 import { exportPptx } from './pptx.js';
-import { FPS, SCENES } from './util.js';
+import { FPS, SCENES, checkAbort } from './util.js';
 import { isDemo, paint, forgetDemo } from './demo.js';
 import * as store from './store.js';
 import { LIST, known, cards, tracks as trackNames } from './themes/list.js';
 import { themeOf } from './themes/all.js';
 
 const SRC = '<!doctype html>\n' + document.documentElement.outerHTML; // 내용만 갈아 끼워 다시 저장하려고 처음 모습을 보관한다
-const $ = id => document.getElementById(id), MAX = 60, SIDE = 2048, OPEN = '<script id="deck" type="application/json">';
+const phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height, innerWidth) <= 980;
+const $ = id => document.getElementById(id), MAX = 60, SIDE = phone ? 1440 : 2048, OPEN = '<script id="deck" type="application/json">';
+if (phone) $('size').value = '720';
 const deck = JSON.parse($('deck').textContent);
 
 const T = { ...example, ...deck.text };
@@ -25,7 +27,7 @@ let rev = 0, saved = 0; const changed = () => { rev++; soon(); }; // 고칠 때�
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10), rest = (ms = 0) => new Promise(f => setTimeout(f, ms));
 let cur = 'title', slot = -1, key = '', at = null, tipOn = false, playing = false, pos = 0, actx = null, node = null, startAt = 0, lastFrame = -1, live = null;
 const px = (w, h) => TALL ? { w: h, h: w } : { w, h }, BASE = px(1280, 720), SMALL = px(320, 180), VIEW = px(1600, 900); // 화면 크기. 세로판은 가로세로를 바꾼다
-let q = { ...BASE, sub: 2, taps: 28 }; const FINE = { ...px(1920, 1080), sub: 6, taps: 32 }; // 재생할 때와 멈췄을 때의 화질
+let q = { ...BASE, sub: 2, taps: 28 }; const FINE = phone ? { ...BASE, sub: 3, taps: 28 } : { ...px(1920, 1080), sub: 6, taps: 32 }; // 재생할 때와 멈췄을 때의 화질
 
 const note = (s, bad = false) => { $('note').textContent = s; $('note').classList.toggle('bad', bad); };
 const wait = (s, k = 0, clear = false) => { $('wait').hidden = s === null; $('wait').classList.toggle('clear', clear); if (s !== null) { $('waitText').textContent = s; $('wait').querySelector('i').style.transform = `scaleX(${k})`; } };
@@ -74,8 +76,16 @@ $('look').onclick = () => { if (!busy) { pause(); $('looks').showModal(); } }; $
 let losses = 0; // 그래픽 장치가 멈춘 횟수. 그때마다 그려 둔 그림이 모두 지워진다
 const blank = c => { const g = c.getContext('2d'); if (g.isContextLost?.()) return true; const p = el('canvas', { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true }); p.drawImage(c, 0, 0, 1, 1); return p.getImageData(0, 0, 1, 1).data[3] < 250; };
 async function sheet(src) { // 휴대폰 사진의 회전 정보를 반영하고 알맞은 크기로 줄인다
-  const im = await createImageBitmap(src, { imageOrientation: 'from-image' }), k = Math.min(1, SIDE / Math.max(im.width, im.height));
-  const c = el('canvas', { width: Math.max(1, Math.round(im.width * k)), height: Math.max(1, Math.round(im.height * k)) }), g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); im.close(); return c;
+  let im, href;
+  try {
+    try { im = await createImageBitmap(src, { imageOrientation: 'from-image' }); }
+    catch { // 일부 모바일 브라우저는 사진을 img로만 읽을 수 있다
+      im = new Image(); href = URL.createObjectURL(src); im.src = href; await im.decode();
+    }
+    const k = Math.min(1, SIDE / Math.max(im.width, im.height));
+    const c = el('canvas', { width: Math.max(1, Math.round(im.width * k)), height: Math.max(1, Math.round(im.height * k)) }), g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); return c;
+  } finally { im?.close?.(); if (href) URL.revokeObjectURL(href); }
 }
 // 줄인 사진의 JPEG 원본(bytes)을 메모리에 함께 둔다. 화면용 그림이 지워져도 여기서 되살리고, HTML에도 이것을 넣는다
 async function toPhoto(src, { fx, fy, bytes, key = uid() } = {}) {
@@ -86,7 +96,7 @@ async function toPhoto(src, { fx, fy, bytes, key = uid() } = {}) {
 }
 function framed(first, fx = .5, fy = .42) { // 편집 칸에 쓸 작은 그림을 붙인다
   let t, u; const p = { aspect: first.width / first.height, fx, fy, get thumb() { return u ??= t.toDataURL('image/jpeg', .85); }, // 처음 보일 때 한 번만 만든다
-    put(c) { const s = Math.min(1, 480 / Math.max(c.width, c.height)); t = el('canvas', { width: Math.max(1, c.width * s), height: Math.max(1, c.height * s) }); const g = t.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, t.width, t.height); u = undefined; delete p.tex; p.canvas = c; p.loss = losses; } }; p.put(first); return p;
+    put(c) { const s = Math.min(1, (phone ? 288 : 480) / Math.max(c.width, c.height)); t = el('canvas', { width: Math.max(1, c.width * s), height: Math.max(1, c.height * s) }); const g = t.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, t.width, t.height); u = undefined; delete p.tex; p.canvas = c; p.loss = losses; } }; p.put(first); return p;
 }
 async function redraw(p) { const c = p.code ? paint(p.code) : await sheet(new Blob([p.bytes])); if (blank(c)) throw new Error('blank photo'); p.put(c); if (!p.code) p.thumb; }
 // 첫 사진은 타이틀, 마지막 사진은 끝 장면에. 나머지는 순서대로 채우고 직접 고른 칸은 그대로 둔다. 한 칸에만 넣은 사진(solo)은 다른 칸으로 번지지 않는다
@@ -103,19 +113,29 @@ async function read(files) {
   note(bad.length ? `열지 못한 사진 ${bad.length}장: ${bad.slice(0, 3).join(', ')}. JPG로 바꿔서 다시 넣어 주세요.` : '', bad.length > 0); return ok;
 }
 const images = l => [...l].filter(f => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif|avif)$/i.test(f.name));
+// 폴더 탐색·음악·사진을 한 번의 편집으로 처리한다. 중간 상태는 내보내지 않는다.
+let importing = false;
+async function ingest(work) {
+  if (busy || live || importing) return;
+  if (intro) return enter(() => ingest(work));
+  pause(); importing = true; lock(true);
+  try { await work(); }
+  catch (e) { console.warn(e); note('파일을 읽지 못했어요. 사진이나 음악을 다시 선택해 주세요.', true); }
+  finally { importing = false; if (!mending) lock(stuck); }
+}
 async function addMany(l, dir = false) { // 예시 사진만 걷어 내고 직접 넣은 사진은 남긴다
-  const files = images(l); if (!files.length || busy) return; pause(); const kept = photos.filter(p => p.mine), room = MAX - kept.length, got = room ? await read(files.slice(0, room)) : [];
+  const files = images(l); if (!files.length) return; const kept = photos.filter(p => p.mine), room = Math.max(0, MAX - kept.length), got = room ? await read(files.slice(0, room)) : [];
   if (got.length) { photos = [...kept, ...got.map(p => Object.assign(p, { mine: true }))]; for (const id in pins) for (const i in pins[id]) if (!pins[id][i].mine) delete pins[id][i]; slot = -1; tipOn = false; relayout(); panel(); }
   if (files.length > room) note(dir && got.length ? `폴더의 사진 ${files.length}장 중 이름순으로 앞의 ${got.length}장을 넣었어요. 사진은 모두 ${MAX}장까지 넣을 수 있어요.` : `사진은 ${MAX}장까지 넣을 수 있어요.`, true); else if (got.length && !$('note').classList.contains('bad')) note(`사진 ${got.length}장을 장면마다 나눠 넣었어요.`);
 }
-async function addOne(l, i, id = cur) { const f = images(l)[0]; if (!f || busy) return; const [p] = await read([f]); if (!p) return; photos.push(Object.assign(p, { mine: true, solo: true })); choose(p, i, id); }
+async function addOne(l, i, id = cur) { const f = images(l)[0]; if (!f) return; if (photos.filter(p => p.mine).length >= MAX) return note(`사진은 ${MAX}장까지 넣을 수 있어요.`, true); const [p] = await read([f]); if (!p) return; photos.push(Object.assign(p, { mine: true, solo: true })); choose(p, i, id); }
 function choose(p, i = slot, id = cur) { (pins[id] ??= {})[i] = p; if (id === cur) slot = i; relayout(); panel(); }
 function trade(a, b) { const l = lists[cur]; Object.assign(pins[cur] ??= {}, { [a]: l[b], [b]: l[a] }); if (slot >= 0) slot = b; relayout(); panel(); note(`사진 ${a + 1}과 ${b + 1}의 자리를 바꿨어요.`); }
 // 끌어다 놓은 파일: 음악이면 음악으로, 사진이면 놓은 자리에
 const songs = l => [...l].filter(f => f.type.startsWith('audio/') || /\.(mp3|m4a|wav|ogg|aac|flac)$/i.test(f.name));
 // 폴더: 하위 폴더까지 찾아 이름순(1, 2, 10)으로 놓는다. 점으로 시작하는 숨은 파일은 뺀다
 const byName = new Intl.Collator('ko', { numeric: true }).compare, inOrder = l => images(l.filter(([p]) => !p.split('/').some(s => s.startsWith('.'))).sort((a, b) => byName(a[0], b[0])).map(a => a[1]));
-function addFolder(l) { if (busy) return; if (intro) return enter(() => addFolder(l)); const fs = inOrder(l); fs.length ? addMany(fs, true) : note('이 폴더에서 사진을 찾지 못했어요. 사진이 든 폴더인지 확인해 주세요.', true); }
+function addFolder(l) { const fs = inOrder(l); return fs.length ? addMany(fs, true) : note('이 폴더에서 사진을 찾지 못했어요. 사진이 든 폴더인지 확인해 주세요.', true); }
 async function walk(e, path = '') {
   const at = path + e.name; if (e.isFile) return [[at, await new Promise((r, x) => e.file(r, x))]];
   const rd = e.createReader(), all = []; for (;;) { const part = await new Promise((r, x) => rd.readEntries(r, x)); if (!part.length) break; all.push(...part); } // 한 번에 100개까지만 준다
@@ -125,14 +145,25 @@ async function walk(e, path = '') {
 async function walkHandle(h, path = '') { const at = path + h.name; if (h.kind === 'file') return [[at, await h.getFile()]]; const out = []; for await (const k of h.values()) out.push(...await walkHandle(k, at + '/')); return out; }
 // 놓은 것에 폴더가 있으면 그 안의 사진을 모두 넣고, 파일만 있으면 놓은 자리에 넣는다
 function land(d, i = -1) {
-  const es = [...d.items].map(t => t.webkitGetAsEntry?.()).filter(Boolean); if (!es.some(e => e.isDirectory)) return take(d.files, i); if (busy) return;
+  const es = [...d.items].map(t => t.webkitGetAsEntry?.()).filter(Boolean); if (!es.some(e => e.isDirectory)) return take([...d.files], i); if (busy) return;
   const m = songs(d.files)[0], hs = location.protocol === 'file:' && DataTransferItem.prototype.getAsFileSystemHandle ? [...d.items].filter(t => t.kind === 'file').map(t => t.getAsFileSystemHandle()) : null; note('폴더를 살펴보고 있어요.'); // 핸들은 놓은 그 순간에만 받을 수 있다
-  Promise.all(hs ? hs.map(async h => walkHandle(await h)) : es.map(e => walk(e))).then(l => { if (m) useSong(m); addFolder(l.flat()); }).catch(e => { console.warn(e); note('끌어다 놓은 폴더를 열지 못했어요. 위의 ‘폴더 추가’로 골라 주세요.', true); });
+  ingest(async () => {
+    let entries;
+    try { entries = await Promise.all(hs ? hs.map(async h => walkHandle(await h)) : es.map(e => walk(e))); }
+    catch { return note('끌어다 놓은 폴더를 열지 못했어요. 위의 ‘폴더 추가’로 골라 주세요.', true); }
+    if (m) await useSong(m); await addFolder(entries.flat());
+  });
 }
-function take(l, i = -1) { if (busy) return; if (intro) return enter(() => take(l, i)); const m = songs(l)[0]; if (m) useSong(m); if (images(l).length) i < 0 ? addMany(l) : addOne(l, i); else if (!m) note('사진이나 음악 파일을 넣어 주세요.', true); }
-$('add').onclick = () => $('files').click(); $('files').onchange = e => { const l = [...e.target.files]; e.target.value = ''; addMany(l); };
-$('folder').hidden = !('webkitdirectory' in $('dir')); $('folder').onclick = () => $('dir').click(); $('dir').onchange = e => { const l = [...e.target.files]; e.target.value = ''; addFolder(l.map(f => [f.webkitRelativePath || f.name, f])); };
-$('swap').onclick = () => $('one').click(); $('one').onchange = e => { const l = [...e.target.files]; e.target.value = ''; addOne(l, slot); };
+function take(l, i = -1) {
+  return ingest(async () => {
+    const m = songs(l)[0]; if (m) await useSong(m);
+    if (images(l).length) return i < 0 ? addMany(l) : addOne(l, i);
+    if (!m) note('사진이나 음악 파일을 넣어 주세요.', true);
+  });
+}
+$('add').onclick = () => $('files').click(); $('files').onchange = e => { const l = [...e.target.files]; e.target.value = ''; ingest(() => addMany(l)); };
+$('folder').hidden = !('webkitdirectory' in $('dir')); $('folder').onclick = () => $('dir').click(); $('dir').onchange = e => { const l = [...e.target.files]; e.target.value = ''; ingest(() => addFolder(l.map(f => [f.webkitRelativePath || f.name, f]))); };
+$('swap').onclick = () => $('one').click(); $('one').onchange = e => { const l = [...e.target.files]; e.target.value = ''; ingest(() => addOne(l, slot)); };
 $('del').onclick = () => { const p = lists[cur][slot]; if (photos.length < 2) return note('사진이 한 장은 있어야 해요.', true); photos = photos.filter(x => x !== p); for (const id in pins) for (const i in pins[id]) if (pins[id][i] === p) delete pins[id][i]; relayout(); panel(); };
 $('focus').onpointerdown = e => { const r = $('focus').querySelector('img').getBoundingClientRect(), p = lists[cur][slot]; p.fx = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); p.fy = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)); relayout(SCENES.map(s => s.id).filter(id => lists[id].includes(p))); panel(); };
 addEventListener('dragover', e => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
@@ -180,7 +211,7 @@ $('skip').onclick = () => { film.off.has(cur) ? film.off.delete(cur) : film.off.
 const todo = new Set(); let timer = 0;
 function touch(ids) { if (!film?.ready || !ids.length) return; ids.forEach(i => todo.add(i)); clearTimeout(timer); timer = setTimeout(() => todo.has(cur) ? flush([cur]) : flush(), 60); }
 async function flush(ids = [...todo]) {
-  clearTimeout(timer); if (!ids.length || !film.ready) return; ids.forEach(i => todo.delete(i)); film.deck.data = data(); await film.rebuild(ids); thumbs(ids); if (!playing && !live) show(pos);
+  clearTimeout(timer); if (!ids.length || !film.ready) return; film.deck.data = data(); await film.rebuild(ids); thumbs(ids); ids.forEach(i => todo.delete(i)); if (!playing && !live) show(pos);
   if (todo.size) { clearTimeout(timer); timer = setTimeout(flush, 350); } else document.documentElement.dataset.built = (+document.documentElement.dataset.built || 0) + 1;
 }
 const data = () => filmText(T);
@@ -238,7 +269,7 @@ let tracks = {}, mixed = null, ver = 0, later = 0; const track = synth => { cons
 async function sound() { while (!mixed) { const v = ver, src = await track(!music); if (v === ver) mixed = mixdown(src, film.active, music); } return mixed; }
 async function setMusic(src, name, o = {}) { const buffer = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await (await fetch(src)).arrayBuffer()); music = { name, src, buffer, key: o.key ?? uid(), start: o.start ?? 0, vol: o.vol ?? .8, sfx: o.sfx ?? .7, wave: peaks(buffer, 400) }; stale(); jam(); }
 async function useSong(f) {
-  if (busy) return; pause(); note('음악을 읽고 있어요');
+  note('음악을 읽고 있어요');
   try { await setMusic(await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); }), f.name); changed(); note('음악을 바꿨어요. 재생해서 들어 보세요.'); $('sound').scrollIntoView({ block: 'nearest' }); sound().catch(e => console.error(e)); } catch { note('이 음악 파일은 열 수 없어요. MP3나 M4A 파일로 넣어 주세요.', true); }
 }
 function jam() { // 음악 칸
@@ -251,7 +282,7 @@ function remix() { stale(); changed(); jam(); clearTimeout(later); later = setTi
 $('from').oninput = e => { music.start = Math.max(0, Math.min(+e.target.value, music.buffer.duration - 5)); remix(); };
 for (const k of ['vol', 'sfx']) $(k).oninput = e => { music[k] = e.target.value / 100; remix(); };
 $('song').onclick = () => $('music').click(); $('unsong').onclick = () => { pause(); music = null; stale(); changed(); jam(); note('기본 곡으로 바꿨어요.'); };
-$('music').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) useSong(f); };
+$('music').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) ingest(() => useSong(f)); };
 
 // ---------- 영상 재생 ----------
 const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -268,7 +299,7 @@ let starting = false;
 async function play() {
   if (busy || playing || starting || !film?.ready) return; starting = true;
   try {
-    await flush(); actx ??= new AudioContext({ sampleRate: 48000 }); await actx.resume();
+    await flush(); actx ??= new AudioContext({ sampleRate: 48000 }); await actx.resume(); if (busy || live || mending) return;
     if (!mixed) { const slowly = !tracks[!music]?.done; if (slowly) { lock(true); wait('음악을 연주하고 있어요', .5, true); await new Promise(r => setTimeout(r, 30)); } try { await sound(); } finally { if (slowly) { wait(null); lock(false); } } }
   } finally { starting = false; }
   if (at) { const s = film.active.find(x => x.id === at.id); if (s && pos > 0) pos = s.at; at = null; } // 장면을 고르고 재생하면 그 장면의 처음부터
@@ -301,7 +332,7 @@ addEventListener('keydown', e => {
 }, true);
 
 // ---------- 저장 ----------
-function lock(on) { busy = on; for (const id of ['look', 'make', 'watch', 'add', 'folder', 'song', 'unsong', 'show', 'mp4', 'size', ...(TALL ? [] : ['ppt']), 'html', 'seek', 'big', 'full', 'from', 'vol', 'sfx']) $(id).disabled = on && !(id === 'html' && stuck && !job); panel(); reel(); marks(); }
+function lock(on) { busy = on; $('panel').inert = on || intro; $('acts').inert = on && !stuck; for (const id of ['look', 'make', 'watch', 'add', 'folder', 'song', 'unsong', 'show', 'mp4', 'size', ...(TALL ? [] : ['ppt']), 'html', 'seek', 'big', 'full', 'from', 'vol', 'sfx']) $(id).disabled = on && !(id === 'html' && stuck && !job); panel(); reel(); marks(); }
 // 저장이 안 된 까닭에 맞춰 바로 해 볼 수 있는 일을 알려 준다. 편집한 내용은 저장과 상관없이 그대로다
 function whyNot(e) {
   const small = $('size').value === '720', less = small ? '' : 'MP4 화질을 720p로 바꿔 다시 저장해 보세요. ', keep = ' 편집한 내용은 그대로 있어요.';
@@ -316,9 +347,9 @@ function whyNot(e) {
 const KIND = { mp4: ['MP4 영상', 'video/mp4'], pptx: ['PowerPoint 문서', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'], html: ['HTML 파일', 'text/html'] }, SAME = ' 편집한 내용은 그대로 있어요.';
 const offer = (...list) => { if (stuck) list.push(...(list.length ? [] : [['HTML 저장', () => $('html').onclick()]]), ['이번만 보관하고 새로고침', onceMore]); $('acts').hidden = !list.length; $('acts').replaceChildren(...list.map(([textContent, onclick], i) => el('button', { type: 'button', className: i ? 'btn' : 'btn main', textContent, onclick }))); };
 const fileName = ext => `연말필름${TALL ? '_세로' : ''}${theme.id === 'film' ? '' : '_' + LIST.find(x => x.id === theme.id).name}${T.name.trim() ? '_' + T.name.trim().replace(/[\\/:*?"<>|]/g, '') : ''}.${ext}`;
-async function place(ext) { // 고른 위치, 고르지 않았으면 false, 저장 창을 쓸 수 없으면 null
+async function place(ext, suggestedName) { // 고른 위치, 고르지 않았으면 false, 저장 창을 쓸 수 없으면 null
   if (typeof showSaveFilePicker !== 'function') return null;
-  try { return await showSaveFilePicker({ id: 'year-end-film', suggestedName: fileName(ext), types: [{ description: KIND[ext][0], accept: { [KIND[ext][1]]: ['.' + ext] } }] }); } catch (e) { if (e.name === 'AbortError') return false; console.warn('저장 창을 쓸 수 없음', e); return null; }
+  try { return await showSaveFilePicker({ id: 'year-end-film', suggestedName, types: [{ description: KIND[ext][0], accept: { [KIND[ext][1]]: ['.' + ext] } }] }); } catch (e) { if (e.name === 'AbortError') return false; console.warn('저장 창을 쓸 수 없음', e); return null; }
 }
 async function tidy(to) { try { if (to && !(await to.getFile()).size) await to.remove(); } catch {} } // 저장 창이 먼저 만들어 둔 빈 파일을 치운다
 function settle(m) { if (m.ext === 'html') saved = m.rev; if (url) URL.revokeObjectURL(url); url = null; offer(); }
@@ -329,29 +360,81 @@ function cantWrite(e) {
 async function deliver(to, m) {
   const mb = `${(m.blob.size / 1e6).toFixed(1)}MB`, more = m.odd + (m.rev === rev ? '' : ' 파일을 만든 뒤에 고친 내용은 들어 있지 않아요.'), up = m.ext === 'pptx' ? 'PPT' : m.ext.toUpperCase();
   if (!to) {
-    if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(m.blob); el('a', { href: url, download: fileName(m.ext) }).click(); note(`다운로드를 요청했습니다. 파일이 저장됐는지 확인해 주세요. (${mb})${more}`);
-    return offer([`${up} 다시 받기`, () => again(m)], ['파일 확인했어요', () => { settle(m); note(m.ext !== 'html' ? '확인했어요. 더 고치려면 HTML로도 저장해 두세요.' : saved === rev ? '확인했어요. 지금 내용이 모두 파일에 들어 있어요.' : '확인했어요. 파일을 만든 뒤에 고친 내용은 아직 저장되지 않았어요.'); }]);
+    if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(m.blob);
+    const download = () => {
+      const link = el('a', { href: url, download: m.name, hidden: true }); document.body.append(link);
+      try { link.click(); note(`다운로드를 요청했습니다. 파일이 저장됐는지 확인해 주세요. (${mb})${more}`); }
+      catch { note('자동 다운로드가 차단됐어요. 아래에서 다시 받아 주세요.', true); }
+      finally { link.remove(); }
+    };
+    const actions = [[`${up} 다시 받기`, download]];
+    try {
+      if (navigator.share && navigator.canShare) {
+        const files = [new File([m.blob], m.name, { type: KIND[m.ext][1] })];
+        if (navigator.canShare({ files })) actions.push(['공유 · 파일에 저장', async e => {
+          const btn = e.currentTarget; btn.disabled = true;
+          try { await navigator.share({ files }); if (btn.isConnected) note(`공유한 파일을 확인해 주세요.${more}`); }
+          catch (err) { if (btn.isConnected) note(err.name === 'AbortError' ? '공유를 취소했어요. 파일을 다시 받을 수 있어요.' : '공유할 수 없어요. 다시 받기를 눌러 주세요.'); }
+          finally { btn.disabled = false; }
+        }]);
+      }
+    } catch {} // 파일 공유를 지원하지 않아도 내려받을 수 있다
+    offer(...actions, ['파일 확인했어요', () => { settle(m); note(m.ext !== 'html' ? '확인했어요. 더 고치려면 HTML로도 저장해 두세요.' : saved === rev ? '확인했어요. 지금 내용이 모두 파일에 들어 있어요.' : '확인했어요. 파일을 만든 뒤에 고친 내용은 아직 저장되지 않았어요.'); }]);
+    return download();
   }
   let w = null; try { wait('파일을 쓰고 있어요', 1, true); w = await to.createWritable(); await w.write(m.blob); await w.close(); w = null; if ((await to.getFile()).size !== m.blob.size) throw new Error('파일 크기가 달라요'); settle(m); note(`${to.name}에 저장했어요 (${mb}).${more}`); }
-  catch (e) { console.error(e); await w?.abort().catch(() => {}); await tidy(to); note(cantWrite(e), true); offer([`${up} 다시 저장`, () => again(m)]); }
+  catch (e) { console.error(e); await w?.abort().catch(() => {}); await tidy(to); note(cantWrite(e), true); offer([`${up} 다시 저장`, () => saving(m.ext, null, m)]); }
 }
 const task = plain => Object.assign(new AbortController(), { plain }); // plain: 그래픽 장치 없이도 끝낼 수 있는 저장
-async function again(m) { // 이미 만든 파일을 다시 내보낸다. 영상을 새로 만들지 않는다
-  if (job || (busy && !stuck)) return; pause(); job = task(true); lock(true); const to = await place(m.ext); if (to === false) note(`저장을 취소했어요.${SAME}`); else await deliver(to, m); job = null; wait(null); lock(stuck);
+// 화면 잠금 방지는 선택 사항이다. 권한이 없거나 요청 중 취소돼도 진행을 막지 않는다.
+function stayAwake(current) {
+  let held, requesting = false, done = false;
+  async function acquire() {
+    if (document.hidden || held || requesting || done || current.signal.aborted) return;
+    requesting = true;
+    try {
+      const token = await navigator.wakeLock.request('screen');
+      if (done || current.signal.aborted) await token.release();
+      else { held = token; token.addEventListener('release', () => { held = null; }); }
+    } catch {} finally { requesting = false; }
+  }
+  if (navigator.wakeLock) { document.addEventListener('visibilitychange', acquire); acquire(); }
+  return () => { done = true; document.removeEventListener('visibilitychange', acquire); held?.release().catch(() => {}); };
 }
-async function saving(ext, make) {
-  if (job || (busy && !stuck) || (!film?.ready && ext !== 'html')) return; pause(); const plain = ext === 'html'; job = task(plain); lock(true); const to = await place(ext); // 저장 창은 누른 직후에만 열 수 있다
-  if (to === false) { job = null; note(`저장을 취소했어요.${SAME}`); return lock(stuck); }
-  $('acts').hidden = true; odd = ''; if (!plain && !job.signal.aborted) await flush(); $('stop').hidden = false; note('저장하는 동안 이 창을 열어 두세요.'); let t0 = performance.now(); const status = s => { t0 = performance.now(); wait(s, 0, true); };
+async function saving(ext, make, retry = null) {
+  const plain = !!retry || ext === 'html';
+  if (job || importing || mending || (busy && !stuck) || (!film?.ready && !plain)) return;
+  pause(); job = task(plain); const { signal } = job; let to, release;
   try {
-    job.signal.throwIfAborted(); const at = rev, blob = await make(job.signal, k => { const s = (performance.now() - t0) / k * (1 - k) / 1000; wait(`${Math.floor(k * 100)}%` + (k > .04 && k < 1 ? ` · 약 ${s > 60 ? Math.ceil(s / 60) + '분' : Math.ceil(s) + '초'} 남음` : ''), k, true); }, status);
-    job.signal.throwIfAborted(); $('stop').hidden = true; await deliver(to, { blob, ext, rev: at, odd });
-  } catch (e) { await tidy(to); if (job.signal.aborted && !(e instanceof SaveError)) note(`저장을 취소했어요.${SAME}`); else { console.error(e, e.tried ?? ''); note(whyNot(e), true); } }
-  job = null; $('stop').hidden = true; wait(null); lock(stuck); if (stuck && $('acts').hidden) offer(); if (film?.ready && !intro && !mending) show(pos);
+    lock(true);
+    const name = retry?.name ?? fileName(ext);
+    to = await place(ext, name); // 사용자 동작 직후에만 열 수 있다
+    if (to === false) return note(`저장을 취소했어요.${SAME}`);
+    if (retry) return await deliver(to, retry);
+    offer(); $('acts').hidden = true; odd = ''; $('stop').hidden = false;
+    note('저장하는 동안 이 창을 열어 두세요.'); let t0;
+    const status = s => { t0 = performance.now(); wait(s, 0, true); };
+    status('저장을 준비하고 있어요'); checkAbort(signal);
+    if (!plain) { release = stayAwake(job); await flush(); checkAbort(signal); }
+    const at = rev, blob = await make(signal, k => {
+      const s = (performance.now() - t0) / k * (1 - k) / 1000;
+      wait(`${Math.floor(k * 100)}%` + (k > .04 && k < 1 ? ` · 약 ${s > 60 ? Math.ceil(s / 60) + '분' : Math.ceil(s) + '초'} 남음` : ''), k, true);
+    }, status);
+    checkAbort(signal); $('stop').hidden = true; await deliver(to, { blob, name, ext, rev: at, odd });
+  } catch (e) {
+    await tidy(to);
+    if (signal.aborted && !(e instanceof SaveError)) note(`저장을 취소했어요.${SAME}`);
+    else { console.error(e, e.tried ?? ''); note(whyNot(e), true); }
+  } finally {
+    release?.(); job = null; $('stop').hidden = true; wait(null); lock(stuck || mending);
+    if (stuck && $('acts').hidden) offer();
+    if (film?.ready && !intro && !mending) show(pos);
+    if (phone && !mending) ($('acts').hidden ? $('note') : $('acts')).scrollIntoView({ block: 'end' });
+  }
 }
 let odd = '';
 $('mp4').onclick = () => saving('mp4', async (signal, onProgress, onStatus) => {
-  onStatus('음악을 연주하고 있어요'); const a = await sound(), { blob, codec, way, tried } = await exportMp4(film, a, { signal, onProgress, onStatus, height: +$('size').value }); document.documentElement.dataset.mp4 = JSON.stringify({ way, codec, tried });
+  onStatus('음악을 연주하고 있어요'); const a = await sound(), { blob, codec, way, tried } = await exportMp4(film, a, { signal, onProgress, onStatus, height: +$('size').value, compact: phone }); document.documentElement.dataset.mp4 = JSON.stringify({ way, codec, tried });
   odd = codec === 'avc/aac' ? '' : ' 이 기기에서는 다른 형식으로 저장해서 일부 재생 프로그램에서 열리지 않을 수 있어요. 나눠 주기 전에 재생할 컴퓨터에서 먼저 열어 보세요.'; return blob;
 });
 if (!TALL) $('ppt').onclick = () => saving('pptx', (signal, onProgress) => exportPptx(film, { signal, onProgress, title: `${T.name} 연말 필름` }));
@@ -360,8 +443,8 @@ function snap() {
   const idx = p => photos.indexOf(p); return { theme: theme.id, text: { ...T }, off: [...film?.off ?? []], music: music && (({ name, start, vol, sfx, key }) => ({ name, start, vol, sfx, key }))(music), pins: Object.fromEntries(Object.entries(pins).map(([k, o]) => [k, Object.fromEntries(Object.entries(o).map(([i, p]) => [i, idx(p)]))])), photos: photos.map(p => ({ ...(p.code ? { code: p.code } : { key: p.key }), fx: p.fx, fy: p.fy, mine: p.mine, solo: p.solo })) };
 }
 const dataURL = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(b); });
-$('html').onclick = () => saving('html', async () => { // 지금 내용이 담긴 HTML 한 파일
-  const out = { id: uid(), ...snap() }; for (const [i, p] of out.photos.entries()) if (p.key) { delete p.key; p.src = await dataURL(new Blob([photos[i].bytes], { type: 'image/jpeg' })); } if (out.music) { delete out.music.key; out.music.src = music.src; }
+$('html').onclick = () => saving('html', async signal => { // 지금 내용이 담긴 HTML 한 파일
+  const out = { id: uid(), ...snap() }; for (const [i, p] of out.photos.entries()) if (p.key) { checkAbort(signal); delete p.key; p.src = await dataURL(new Blob([photos[i].bytes], { type: 'image/jpeg' })); } if (out.music) { delete out.music.key; out.music.src = music.src; }
   const a = SRC.indexOf(OPEN) + OPEN.length, b = SRC.indexOf('</' + 'script>', a); return new Blob([SRC.slice(0, a), JSON.stringify(out).replaceAll('<', '\\u003c'), SRC.slice(b)], { type: 'text/html' });
 });
 $('stop').onclick = () => job?.abort();
@@ -427,7 +510,7 @@ let loading = true, mending = false, stuck = false, tired = false, mended = -1e9
 const bare = () => { intro = false; $('stage').classList.remove('hero'); $('intro').hidden = true; BEHIND.forEach(e => { e.inert = false; }); };
 async function mend(late = false) {
   if (mending) return; mending = true; const cutOff = !!job && !job.plain, came = late || new Promise(r => { back = r; setTimeout(r, 10000, false); }), often = !late && performance.now() - mended < 60000; let ok = false, got = false;
-  halt(); clearTimeout(timer); clearTimeout(fine); if (cutOff) job.abort(new SaveError('gpu')); while (job || loading) await rest(50); if (live) leave(); lock(true); const say = '그래픽 장치가 멈춰 화면을 다시 만들고 있어요'; wait(say, 0);
+  halt(); clearTimeout(timer); clearTimeout(fine); if (cutOff) job.abort(new SaveError('gpu')); while (job || loading || importing) await rest(50); if (live) leave(); lock(true); const say = '그래픽 장치가 멈춰 화면을 다시 만들고 있어요'; wait(say, 0);
   try {
     if (often || !await came) throw new Error('graphics did not come back'); got = true; await rest(100); const n = losses, seen = lists; forgetDemo();
     for (const [i, p] of photos.entries()) { wait(say, i / photos.length * .4); await redraw(p); if (i % 4 === 3) await rest(); }

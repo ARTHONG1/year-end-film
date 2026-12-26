@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { F, inked } from './glyph.js';
 
+// 구형 모바일 브라우저에서는 AbortSignal.throwIfAborted와 reason이 없을 수 있다.
+export function checkAbort(signal) { if (signal?.aborted) throw signal.reason ?? new DOMException('Aborted', 'AbortError'); }
+
 // 96BPM · 24fps → 한 박자가 정확히 15프레임
 export const FPS = 24, BEAT = 0.625, BAR = 2.5;
 // 세로판(TALL)은 같은 이야기를 55초로 줄인 시간표를 쓴다. TALL은 묶을 때 정해진다(tools/bundle.mjs)
